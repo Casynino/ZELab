@@ -123,6 +123,27 @@ test('reorder: never stocked is NEW, not out of stock, and puts nothing on the o
   assert.equal(r.summary.estimatedReorderValue, 500000, 'only the sold-out product is on the order');
 });
 
+// The same rule for the low-stock list behind the WhatsApp stock alert, the bell, Home and the reports
+// (22 Nov 2026: the 09:00 WhatsApp told Nino to restock 100 boxes of each Pepa, never stocked).
+test('low stock: a product never stocked is not low; a sold-out one with history still is', async () => {
+  db.product = {
+    findMany: async () => [
+      { id: 'newp', name: 'Pepa Ndogo', sku: 'P1', minStockLevel: 50, baseUnitName: 'Box' },
+      { id: 'gone', name: 'OHIS Ndogo', sku: 'O1', minStockLevel: 50, baseUnitName: 'Box' },
+      { id: 'few', name: 'Civlily Ndogo', sku: 'C1', minStockLevel: 50, baseUnitName: 'Box' },
+    ],
+  };
+  db.inventoryTransaction = {
+    groupBy: async ({ where = {} }) => {
+      if (where.type?.in?.includes('PURCHASE_RECEIPT')) return [{ productId: 'gone' }, { productId: 'few' }];
+      // On hand (all places, and the warehouse): Pepa nothing, OHIS sold out, Civlily 34.
+      return [{ productId: 'gone', _sum: { baseQuantity: 0 } }, { productId: 'few', _sum: { baseQuantity: 34 } }];
+    },
+  };
+  const low = await reorder.lowStock();
+  assert.deepEqual(low.map((p) => p.id), ['gone', 'few'], 'Pepa is new, not low');
+});
+
 // ── purc03: ledger rows are never deleted; the cache rebuild is one locked transaction ────────────────
 test('no route deletes a stock ledger row', () => {
   const router = require('../src/routes/inventory.routes');

@@ -223,7 +223,7 @@ test('Finance opened together runs the self-heal once; the next request runs it 
 test('a dashboard load values the stock, sums commission and reads suppliers once', async () => {
   const { counts } = financeWorld();
   stub('../src/services/settlement.service', { summary: async () => ({ overdueCount: 0, overdueValue: 0 }) });
-  stub('../src/services/reorder.service', { lowStock: async () => [] });
+  stub('../src/services/reorder.service', { lowStock: async () => [], everStockedIds: async () => new Set() });
   stub('../src/services/credit.service', {});
   stub('../src/services/stockCount.service', {});
   const dashboard = fresh('../src/services/dashboard.service');

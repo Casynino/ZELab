@@ -36,6 +36,20 @@ async function onTheWayByProduct(client) {
   return map;
 }
 
+// Every product ever really stocked: received (a purchase receipt or a stock-in) or ever sold. Not an
+// adjustment or a count: on live both Pepa boxes carry a +1 / -1 test adjustment (15 Nov 2026), and that is not
+// stock. Transfers and returns only move boxes that came in one of those ways first. A product outside this set
+// with nothing on hand is NEW — not stocked yet — and is never "out of stock" or "low" anywhere: not on the
+// Reorder page, not in Home's counts, not in the WhatsApp stock alerts, the bell or the reports (22 Nov 2026,
+// after the 09:00 WhatsApp list told Nino to restock 100 boxes of each Pepa).
+async function everStockedIds(client = prisma) {
+  const rows = await client.inventoryTransaction.groupBy({
+    by: ['productId'],
+    where: { type: { in: ['PURCHASE_RECEIPT', 'STOCK_IN', 'CASH_SALE', 'CREDIT_SALE'] } },
+  });
+  return new Set(rows.map((r) => r.productId));
+}
+
 // Compute sales velocity and project days-of-cover for every active product,
 // then recommend reorder quantities. "Days remaining" = on-hand / avg daily
 // sales over the lookback window.
@@ -57,15 +71,9 @@ async function reorderAnalysis(options = {}) {
     inventory.productOnHand(prisma),
     inventory.warehouseOnHand(prisma),
     onTheWayByProduct(prisma),
-    // Every product ever really stocked: received (a purchase receipt or a stock-in) or ever sold. Not an
-    // adjustment or a count: on live both Pepa boxes carry a +1 / -1 test adjustment (15 Nov 2026), and that
-    // is not stock. Transfers and returns only move boxes that came in one of those ways first.
-    prisma.inventoryTransaction.groupBy({
-      by: ['productId'],
-      where: { type: { in: ['PURCHASE_RECEIPT', 'STOCK_IN', 'CASH_SALE', 'CREDIT_SALE'] } },
-    }),
+    everStockedIds(prisma),
   ]);
-  const everStocked = new Set(stockedRows.map((r) => r.productId));
+  const everStocked = stockedRows;
 
   const soldMap = new Map(soldRows.map((r) => [r.productId, Math.abs(r._sum.baseQuantity || 0)]));
 
@@ -232,14 +240,16 @@ async function lowStock() {
     where: { isActive: true },
     select: { id: true, name: true, sku: true, minStockLevel: true, baseUnitName: true },
   });
-  const [total, inWarehouse] = await Promise.all([inventory.productOnHand(prisma), inventory.warehouseOnHand(prisma)]);
+  const [total, inWarehouse, stocked] = await Promise.all([inventory.productOnHand(prisma), inventory.warehouseOnHand(prisma), everStockedIds(prisma)]);
   return products
     .map((p) => {
       const onHand = inWarehouse.get(p.id) || 0;
       return { ...p, onHand, withReps: (total.get(p.id) || 0) - onHand };
     })
+    // A product never stocked (nothing anywhere, never received or sold) is not low: it is new (see everStockedIds).
+    .filter((p) => !((total.get(p.id) || 0) <= 0 && !stocked.has(p.id)))
     .filter((p) => p.minStockLevel > 0 && p.onHand <= p.minStockLevel)
     .sort((a, b) => a.onHand - b.onHand);
 }
 
-module.exports = { reorderAnalysis, lowStock };
+module.exports = { reorderAnalysis, lowStock, everStockedIds };

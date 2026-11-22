@@ -617,6 +617,8 @@ async function command() {
   // Each is started once here and handed to them, instead of being worked out two or three times over
   // in the same request. Same functions, same arguments, read-only; nothing is kept after the request.
   const valP = inventory.valuation(prisma);
+  // Products ever stocked: one never received or sold is new, not "out of stock" (22 Nov 2026, Pepa).
+  const stockedP = reorderSvc.everStockedIds(prisma).catch(() => null); // never fails the page: count as before
   // Today, this week and this month in one read: the brand cards and the brand split both use it.
   const periodsP = reports.profitByPeriods(['today', 'week', 'month']).catch(() => null);
   const commAllP = commission.summaryAllReps();
@@ -762,7 +764,8 @@ async function command() {
   // ── Attention ──
   const onHandTotals = new Map();
   val.items.forEach((it) => onHandTotals.set(it.productId, it.totalBase));
-  const outOfStock = products.filter((p) => (onHandTotals.get(p.id) || 0) <= 0).length;
+  const stocked = await stockedP;
+  const outOfStock = products.filter((p) => (onHandTotals.get(p.id) || 0) <= 0 && (!stocked || stocked.has(p.id))).length;
   const supplierDue = round2(supplierRows.reduce((x, sup) => x + sup.outstanding, 0));
 
   // ── Inventory split ──
