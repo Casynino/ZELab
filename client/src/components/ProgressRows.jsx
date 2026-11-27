@@ -135,8 +135,10 @@ export default function ProgressRows({ commission, bonus, onOpenCommission, forS
           : <>{b.more ? 'In your wallet — withdraw it, or push on' : 'In your wallet — ready to withdraw'}{waiting}</>}
         hint={b.banked > 0
           // The first bonus is in his wallet and the next is still ahead: say the choice, in green (27 Nov 2026).
-          // Short and plain (Nino, 27 Nov 2026: "nice and short, clean").
-          ? <span className="font-medium text-emerald-400">{formatCurrency(b.banked)} ready</span>
+          // Short and plain (Nino, 27 Nov 2026): what is ready, then how much more to the top — the same shape as
+          // the Commission row ("124,500 · 125,500 to go").
+          ? <><span className="font-medium text-emerald-400">{formatCurrency(b.banked)} ready</span>
+              {b.reward > b.banked && <> · {formatCurrency(b.reward - b.banked)} to go</>}</>
           // What he has sold towards the bonus, then how much more to unlock it (27 Nov 2026), always both.
           // The tier's own count: a tier added later counts only from its start (audit money-flows-1).
           : <><span className="font-medium text-foreground/90">{formatCurrency(aim.sales ?? bonus.sales)}</span> sold · {formatCurrency(aim.remaining)} to go{waiting}</>}
