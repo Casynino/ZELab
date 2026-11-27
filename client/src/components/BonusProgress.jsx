@@ -113,7 +113,7 @@ export default function BonusProgress({ p }) {
     // No card round it (Nino, 11 Nov 2026: "I don't like the big shape" — he likes the galaxy behind):
     // the rings sit straight on the background, each with a soft glow in its own colour.
     <div className="px-1 pt-2">
-      <p className="text-xs font-medium text-muted">Sales bonus</p>
+      <p className="text-xs font-medium text-muted">Bonus</p>
 
       <div className="mt-6 grid gap-x-3 gap-y-8" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {tiers.map((t) => {

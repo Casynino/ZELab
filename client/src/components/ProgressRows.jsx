@@ -2,12 +2,23 @@ import clsx from 'clsx';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { bonusRow, walletRow } from '@/lib/labels';
 
+// The money on a Home row, big enough to read at a glance (Nino, 27 Nov 2026: "the numbers are not well
+// visible"), with one small word after it; and the target, small and quiet, on the right. No "to go".
+const Amount = ({ value, word, tone = 'text-foreground' }) => (
+  <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+    <span className={clsx('text-[16px] font-bold leading-none tabular-nums', tone)}>{value}</span>
+    {word && <span className={clsx('text-[11px] font-medium', tone === 'text-foreground' ? 'text-muted' : tone)}>{word}</span>}
+  </span>
+);
+const Target = ({ children }) => <span className="shrink-0 whitespace-nowrap text-[11.5px] tabular-nums text-muted">{children}</span>;
+
 // A rep is running at two things at once — a withdrawal minimum and a bonus
 // tier — and both ask the same question: how far along, how much is left, what
 // it unlocks. One row type answers it for both, so they read as a pair rather
 // than two unrelated widgets competing for the same screen.
 // `pct` is the headline; `barPct` (when given) is the fill, for a track whose notches use another scale.
-function Row({ label, pct, barPct, hint, reward, ready, readyLabel, markers = [], onClick }) {
+// `side`: what sits on the right of the bottom line (the target, small); `false` leaves it empty.
+function Row({ label, pct, barPct, hint, reward, ready, readyLabel, markers = [], onClick, side }) {
   const width = Math.max(0, Math.min(100, pct || 0));
   const fill = barPct == null ? width : Math.max(0, Math.min(100, barPct));
   const Tag = onClick ? 'button' : 'div';
@@ -62,11 +73,11 @@ function Row({ label, pct, barPct, hint, reward, ready, readyLabel, markers = []
         <p className="min-w-0 text-[11px] leading-tight text-muted">
           {ready ? <span className="font-semibold text-emerald-400">{readyLabel}</span> : hint}
         </p>
-        {reward != null && (
+        {side ?? (reward != null && (
           <span className="shrink-0 text-[11px] font-semibold leading-none tabular-nums text-emerald-400">
             {formatCurrency(reward)}
           </span>
-        )}
+        ))}
       </div>
     </Tag>
   );
@@ -94,15 +105,15 @@ export default function ProgressRows({ commission, bonus, onOpenCommission, forS
         pct={w.pct}
         // Ready: his balance, the money he can take out. Below the line: the minimum he is working towards.
         // Showing the minimum next to "Ready to withdraw" read as "I can withdraw TSh 250,000" (audit rep-app-4).
-        reward={w.ready ? w.avail : w.min}
         ready={w.ready}
-        // A window the owner opened lets him withdraw under the minimum, until a set time (as the Wallet says).
-        readyLabel={<>{w.windowUntil ? `Withdrawal open until ${formatDateTime(w.windowUntil)}` : 'Ready to withdraw'}{pending}</>}
+        // Ready: the money he can take out, big and green, and no minimum beside it — next to "ready" it read as
+        // "I can withdraw TSh 250,000" (audit rep-app-4). A window the owner opened says until when.
+        readyLabel={<><Amount value={formatCurrency(w.avail)} word={w.windowUntil ? `open until ${formatDateTime(w.windowUntil)}` : 'ready'} tone="text-emerald-400" />{pending}</>}
+        side={w.ready ? false : <Target>of {formatCurrency(w.min)}</Target>}
         // Below zero (fines above earnings) the real balance, in rose, as on the Wallet — never "TSh 0".
         hint={w.negative
-          ? <><span className="font-medium text-rose-300">{formatCurrency(w.balance)} · {w.fromFines ? 'overdue fines' : 'paid off by new commission'}</span>{pending}</>
-          // What he has, then how much more before he can withdraw (27 Nov 2026), always both.
-          : <><span className="font-medium text-foreground/90">{formatCurrency(w.avail)}</span> · {formatCurrency(Math.max(0, w.min - w.avail))} to go{pending}</>}
+          ? <><Amount value={formatCurrency(w.balance)} word={w.fromFines ? 'overdue fines' : 'paid off by new commission'} tone="text-rose-300" />{pending}</>
+          : <><Amount value={formatCurrency(w.avail)} />{pending}</>}
         onClick={onOpenCommission}
       />,
     );
@@ -125,23 +136,21 @@ export default function ProgressRows({ commission, bonus, onOpenCommission, forS
     rows.push(
       <Row
         key="bonus"
-        label="Sales bonus"
+        // Just "Bonus" (Nino, 27 Nov 2026).
+        label="Bonus"
         pct={b.pct}
         barPct={b.barPct}
-        reward={b.reward}
         ready={b.ready}
-        readyLabel={forStaff
-          ? 'In the wallet — the rep withdraws it'
-          : <>{b.more ? 'In your wallet — withdraw it, or push on' : 'In your wallet — ready to withdraw'}{waiting}</>}
+        // The bonus in hand, big and green, the word "ready"; the target small on the right (27 Nov 2026).
+        readyLabel={<><Amount value={formatCurrency(b.reward)} word="ready" tone="text-emerald-400" />{waiting}</>}
+        // After the unlock: of the top bonus (516,500 of 1,000,000). Before it: of the sales to reach (9,407,500 sold
+        // of 10,000,000).
+        side={b.ready ? false : <Target>of {formatCurrency(b.banked > 0 ? b.reward : aim.target)}</Target>}
         hint={b.banked > 0
-          // The first bonus is in his wallet and the next is still ahead: say the choice, in green (27 Nov 2026).
-          // Short and plain (Nino, 27 Nov 2026): what is ready, then how much more to the top — the same shape as
-          // the Commission row ("124,500 · 125,500 to go").
-          ? <><span className="font-medium text-emerald-400">{formatCurrency(b.banked)} ready</span>
-              {b.reward > b.banked && <> · {formatCurrency(b.reward - b.banked)} to go</>}</>
-          // What he has sold towards the bonus, then how much more to unlock it (27 Nov 2026), always both.
-          // The tier's own count: a tier added later counts only from its start (audit money-flows-1).
-          : <><span className="font-medium text-foreground/90">{formatCurrency(aim.sales ?? bonus.sales)}</span> sold · {formatCurrency(aim.remaining)} to go{waiting}</>}
+          ? <><Amount value={formatCurrency(b.banked)} word="ready" tone="text-emerald-400" />{waiting}</>
+          // Before the first bonus: what he has sold towards it (its own count: a tier added later counts only
+          // from its start, audit money-flows-1).
+          : <><Amount value={formatCurrency(aim.sales ?? bonus.sales)} word="sold" />{waiting}</>}
         markers={b.markers}
         onClick={onOpenCommission}
       />,
