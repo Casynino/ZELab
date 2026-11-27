@@ -51,8 +51,9 @@ function WithdrawModal({ commission, bonusNext, firstName, onClose }) {
   // Both can be taken: nothing is picked for him, he says which. Only one can: that one.
   const [source, setSource] = useState(() => (!hasBonus ? 'COMMISSION' : commissionOk ? null : 'BONUS'));
   const isBonus = source === 'BONUS';
-  // The tier the bonus was earned on, for the read-back ("for selling TSh 10,000,000").
-  const bonusTarget = (commission.bonus?.credits || []).reduce((m, c) => Math.max(m, Number(c.target) || 0), 0);
+  // What he sold for the bonus, for the read-back ("for selling TSh 10,165,000"). Under the % rule (27 Nov 2026)
+  // the bonus grows past the tier, so the sales it was last worked out on are used, else the tier's target.
+  const bonusTarget = (commission.bonus?.credits || []).reduce((m, c) => Math.max(m, Number(c.sales) || Number(c.target) || 0), 0);
   // Prefilled with the whole balance: that is what nearly every request is, and
   // an empty box asks the rep to do arithmetic to arrive at their own number.
   const [amount, setAmount] = useState(String(Math.floor(available)));
@@ -845,9 +846,20 @@ function BonusRulesCard({ p }) {
         ))}
       </div>
       <p className="mt-4 text-[12px] leading-relaxed text-muted [text-wrap:pretty]">
-        <span className="block">Reach a target and its bonus goes into your wallet.</span>
-        <span className="block">Withdraw it, or keep selling: at the next target your bonus grows to that amount in total.</span>
-        <span className="block">Withdrawing the bonus starts your bonus count again from zero.</span>
+        {p.percent && p.percent.topTarget > p.percent.unlockTarget ? (
+          // The % rule (27 Nov 2026), with the business's own figures.
+          <>
+            <span className="block">Reach {formatCurrency(p.percent.unlockTarget)} in sales to collect {formatCurrency(p.percent.unlockAmount)} — it goes into your wallet.</span>
+            <span className="block">After that every sale adds to it, up to {formatCurrency(p.percent.topAmount)} at {formatCurrency(p.percent.topTarget)}.</span>
+            <span className="block">Withdraw whenever you want: you get all you have earned, and your bonus count starts again from zero.</span>
+          </>
+        ) : (
+          <>
+            <span className="block">Reach a target and its bonus goes into your wallet.</span>
+            <span className="block">Withdraw it, or keep selling: at the next target your bonus grows to that amount in total.</span>
+            <span className="block">Withdrawing the bonus starts your bonus count again from zero.</span>
+          </>
+        )}
       </p>
     </section>
   );
@@ -1303,7 +1315,9 @@ function BonusSettings({ canEdit }) {
   const valid = Number(target) > 0 && Number(amount) > 0;
   return (
     <Card className="mt-5">
-      <CardHeader title="Sales bonus" subtitle="Reach a sales target, earn a bonus — separate from box commission." />
+      {/* The % rule (27 Nov 2026): the first target is collected first, then the bonus grows with every sale
+          in a straight line to the next target's bonus, up to the top. */}
+      <CardHeader title="Sales bonus" subtitle="Separate from box commission. The first target unlocks its bonus; after that every sale adds to it in a straight line up to the next target's bonus, and never beyond the top. A rep withdraws all he has earned, and his count starts again." />
       {canEdit && (
       <div className="grid grid-cols-1 gap-3 border-b border-border p-4 sm:grid-cols-4">
         <Field label="Sales target" required><NumberInput min="0" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="10000000" /></Field>

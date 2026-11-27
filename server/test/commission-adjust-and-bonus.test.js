@@ -292,10 +292,12 @@ test('next is the nearest tier worth chasing, never a later-start tier far away 
   await bonus.creditMilestones('r1');
   const notice = notified.find((n) => n.whatsapp?.kind === 'BONUS_UNLOCKED');
   assert.ok(notice, 'the rep is told a bonus went into his wallet');
-  assert.equal(notice.whatsapp.amount, 2000);
-  assert.equal(notice.whatsapp.nextTarget, 10000000);
-  assert.equal(notice.whatsapp.nextTotal, 500000);
-  assert.match(notice.message, /keep selling to [^0-9]*10,000,000 for [^0-9]*500,000 in total/);
+  // The % rule (27 Nov 2026): the 9M tier's 2,000, growing in a straight line towards the 10M tier's 500,000
+  // on its own count (9,722,500): 2,000 + 722,500 × 498,000 / 1,000,000 = 361,805.
+  assert.equal(notice.whatsapp.amount, 361805);
+  assert.equal(notice.whatsapp.nextTarget, 15000000, 'the top he can grow it to');
+  assert.equal(notice.whatsapp.nextTotal, 1000000);
+  assert.match(notice.message, /every sale adds to it, up to [^0-9]*1,000,000 at [^0-9]*15,000,000 sold/);
 });
 
 test('a rep sees the bonuses he has been paid, newest first, and only his own', async () => {

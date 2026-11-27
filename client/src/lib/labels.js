@@ -111,6 +111,18 @@ export function bonusRow(bonus) {
   // In his wallet with a bigger bonus still ahead (Nino, 27 Nov 2026: "don't say 100%, it should continue to
   // count for 1,000,000"): the row keeps counting to the next tier — its percentage, its bar, its total — and
   // `banked` says what is already in the wallet, ready to withdraw. Only with no tier left is it shown whole.
+  // Under the % rule (27 Nov 2026) the server sends `percent`: his bonus as a share of the top (516,500 of
+  // 1,000,000 = 52%), so the row's percentage and bar are his money, with a notch where the first bonus was
+  // collected. Without it (an older answer) the tier's own count stands in.
+  const pr = bonus.percent;
+  if (inWallet > 0 && more && pr && pr.topAmount > 0) {
+    const share = Math.max(0, Math.min(100, Number(pr.percent) || 0));
+    return {
+      ready: false, banked: inWallet, pct: share, barPct: share,
+      markers: [{ at: Math.max(0, Math.min(100, (pr.unlockAmount / pr.topAmount) * 100)), passed: true }],
+      reward: pr.topAmount, aim: track.aim, waiting, more, percentRule: pr,
+    };
+  }
   if (inWallet > 0 && more) return { ready: false, banked: inWallet, pct: track.pct, barPct: track.barPct, markers: track.markers, reward: Number(track.aim.bonusAmount) || 0, aim: track.aim, waiting, more };
   if (inWallet > 0) return { ready: true, pct: 100, barPct: 100, markers: [], reward: inWallet, aim: track.aim, waiting, more };
   return { ready: false, pct: track.pct, barPct: track.barPct, markers: track.markers, reward: Number(track.aim.bonusAmount) || 0, aim: track.aim, waiting, more };

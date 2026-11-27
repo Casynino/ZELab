@@ -24,6 +24,18 @@
 // Each tier counts from max(its effectiveFrom, the cycle start), as before (audit money-flows-1).
 // While a BONUS withdrawal is PENDING or APPROVED the wallet is FROZEN: no milestone is credited until it
 // is paid (the next cycle then counts from the request) or rejected (the old cycle carries on).
+//
+// THE % RULE (owner, 27 Nov 2026 — replaces the two fixed steps of 500,000 and another 500,000). The first
+// tier must be reached first: nothing before 10,000,000 sold, and the first bonus is its 500,000. From there
+// every sale counts: the bonus grows in a straight line from one tier to the next — 500,000 at 10M to
+// 1,000,000 at 15M, i.e. 100,000 for every 1,000,000 more sold — and never above the top tier. So 10,165,000
+// sold → 516,500; 12M → 700,000; 14M → 900,000; 15M and beyond → 1,000,000. The ring shows what he has as a
+// share of the top (900,000 = 90%), so the percentage is his money. If he has sold past 10M by the time the
+// unlock is counted, he gets what he earned (10,300,000 → 530,000), not just the 500,000.
+// The money still sits in CREDITED awards: the cycle's row for the unlock tier is created at the unlock and
+// topped up as sales grow (one row per tier per cycle, under the same lock), so `available` is always what he
+// has earned. He still withdraws all of it at once, which ends the cycle. A cycle credited under the old steps
+// (500,000 + 500,000 at 15M) already holds the top and is left as it is; nothing is ever taken back.
 
 const prisma = require('./../config/prisma');
 const ApiError = require('../utils/ApiError');
@@ -170,7 +182,12 @@ function historyOf(state, limit = 24) {
     const w = live.find((x) => ms(x.requestedAt) > ms(a.cycleStart));
     if (!w) continue;
     if (!tookBy.has(w.id)) tookBy.set(w.id, []);
-    tookBy.get(w.id).push({ amount: round2(toNumber(a.bonusAmount)), target: a.bonusRule ? toNumber(a.bonusRule.salesTarget) : null });
+    tookBy.get(w.id).push({
+      amount: round2(toNumber(a.bonusAmount)),
+      target: a.bonusRule ? toNumber(a.bonusRule.salesTarget) : null,
+      // What was sold when it was last topped up (the % rule): the sales the bonus was really for.
+      sales: round2(toNumber(a.qualifyingSales)),
+    });
   }
   return state.withdrawals.slice().reverse().slice(0, limit).map((w) => ({
     id: w.id,
@@ -181,6 +198,42 @@ function historyOf(state, limit = 24) {
     paidAt: w.paidAt,
     credits: tookBy.get(w.id) || [],
   }));
+}
+
+// The % rule (see the header): what the cycle has earned. Nothing until a tier is reached on its own count;
+// then the bonus of the best tier reached (`claimable`), growing in a straight line towards the next tier worth
+// chasing (`next`, on its own count) — never reaching it before it is reached — and never above the top bonus.
+// Whole shillings. With 10M → 500,000 and 15M → 1,000,000: 100,000 more for every 1,000,000 sold past 10M.
+function percentOf(shaped, claimable, next) {
+  const top = shaped.reduce((a, b) => (b.bonusAmount > a.bonusAmount ? b : a));
+  const first = shaped[0];
+  let earned = 0;
+  let perMillion = 0;
+  if (claimable) {
+    earned = claimable.bonusAmount;
+    if (next && next.target > claimable.target && next.bonusAmount > claimable.bonusAmount) {
+      const rate = (next.bonusAmount - claimable.bonusAmount) / (next.target - claimable.target);
+      perMillion = Math.round(rate * 1000000);
+      // One count only: the one the tier was reached on (review, 27 Nov 2026 — mixing it with the next tier's
+      // own count paid too little, or too much, when the two tiers started on different days).
+      earned = Math.min(next.bonusAmount, earned + Math.max(0, claimable.sales - claimable.target) * rate);
+    }
+    earned = Math.round(Math.min(top.bonusAmount, earned));
+  }
+  return {
+    // The first bonus to collect (500,000 at 10,000,000) and the top (1,000,000 at 15,000,000).
+    unlockTarget: first.target,
+    unlockAmount: first.bonusAmount,
+    topTarget: top.target,
+    topAmount: top.bonusAmount,
+    // What each 1,000,000 more sold adds on the way to the next tier (100,000 from 10M to 15M).
+    perMillion,
+    unlocked: Boolean(claimable),
+    earned,
+    // His bonus as a share of the top (900,000 of 1,000,000 = 90%): the percentage IS his money.
+    percent: top.bonusAmount > 0 ? Math.min(100, Math.round((earned / top.bonusAmount) * 100)) : 0,
+    reachedTop: top.bonusAmount > 0 && earned >= top.bonusAmount,
+  };
 }
 
 // Progress, wallet and what is due to be credited, from the facts read. `qualify(salesRepId, since)` sums the
@@ -227,20 +280,6 @@ async function evaluate(salesRepId, state, db = prisma, qualify = null) {
     };
   });
 
-  // Milestones reached and not yet credited in this cycle, cheapest target first; each one adds what its
-  // total is above what the cycle already holds, so the cycle adds up to the top tier reached and no more.
-  const due = [];
-  if (!cyc.frozen) {
-    let held = round2(wallet.credits.reduce((s, c) => s + c.amount, 0));
-    for (const t of shaped) {
-      if (!t.reached || t.credited) continue;
-      const amount = round2(t.bonusAmount - held);
-      if (!(amount > 0)) continue;
-      held = round2(held + amount);
-      due.push({ tier: t, amount, totalAfter: held });
-    }
-  }
-
   const reached = shaped.filter((t) => t.reached);
   // The best tier reached, and the one still worth chasing: the nearest tier not reached that holds more.
   const claimable = reached.length ? reached[reached.length - 1] : null;
@@ -248,6 +287,30 @@ async function evaluate(salesRepId, state, db = prisma, qualify = null) {
   const next = ahead.length ? ahead.reduce((a, b) => (b.remaining < a.remaining ? b : a)) : null;
   // The bar tracks the next tier while one remains, then the top tier once every target is behind them.
   const bar = next || shaped[shaped.length - 1];
+
+  // What is due under the % rule: what the cycle has earned above what it already holds, credited on the
+  // cycle's one row — created when the bonus unlocks (for the tier reached), topped up after. Never negative:
+  // nothing is taken back (a cycle credited under the old steps already holds the top).
+  const percent = percentOf(shaped, claimable, next);
+  const due = [];
+  if (!cyc.frozen && percent.unlocked) {
+    const held = round2(wallet.credits.reduce((s, c) => s + c.amount, 0));
+    const amount = round2(percent.earned - held);
+    if (amount > 0) {
+      const row = wallet.credits[0] || null;
+      due.push({
+        tier: claimable,
+        amount,
+        totalAfter: percent.earned,
+        row,
+        // Told only twice in a cycle: when the bonus unlocks (the row is made) and when it reaches the top.
+        unlockedNow: !row,
+        topNow: percent.reachedTop,
+        // The count the bonus was worked out on.
+        count: claimable.sales,
+      });
+    }
+  }
 
   return {
     due,
@@ -266,6 +329,8 @@ async function evaluate(salesRepId, state, db = prisma, qualify = null) {
       progress: bar.progress,
       remaining: bar.remaining,
       unlocked: Boolean(claimable),
+      // The % rule's figures, for the rep's Bonus tab and Home (27 Nov 2026).
+      percent,
       wallet,
       history,
     },
@@ -282,30 +347,40 @@ async function creditMilestonesTx(tx, salesRepId) {
   const now = new Date();
   const created = [];
   for (const d of due) {
-    const award = await tx.bonusAward.create({
-      data: {
-        salesRepId,
-        bonusRuleId: d.tier.ruleId,
-        cycleStart: d.tier.since,
-        qualifyingSales: d.tier.sales,
-        bonusAmount: d.amount,
-        status: CREDITED,
-        unlockedAt: now,
-      },
-    });
-    created.push({ award, amount: d.amount, total: d.totalAfter, target: d.tier.target });
+    let award;
+    if (d.row) {
+      // Topped up: the cycle's row now holds everything earned (its own amount + what is due).
+      award = await tx.bonusAward.update({
+        where: { id: d.row.id },
+        data: { bonusAmount: round2(d.row.amount + d.amount), qualifyingSales: d.count },
+      });
+    } else {
+      award = await tx.bonusAward.create({
+        data: {
+          salesRepId,
+          bonusRuleId: d.tier.ruleId,
+          cycleStart: d.tier.since,
+          qualifyingSales: d.tier.sales,
+          bonusAmount: d.amount,
+          status: CREDITED,
+          unlockedAt: now,
+        },
+      });
+    }
+    created.push({ award, amount: d.amount, total: d.totalAfter, target: d.tier.target, unlockedNow: d.unlockedNow, topNow: d.topNow });
   }
-  // What he can still aim at in this cycle, for the notice.
-  const held = created[created.length - 1].total;
-  const ahead = progress.tiers.filter((t) => !t.reached && t.bonusAmount > held);
-  const next = ahead.length ? ahead.reduce((a, b) => (b.remaining < a.remaining ? b : a)) : null;
-  return created.map((c) => ({ ...c, next: next ? { target: next.target, total: next.bonusAmount } : null }));
+  // What he can still aim at in this cycle, for the notice: the top, until he is there.
+  const pr = progress.percent;
+  const next = pr && !pr.reachedTop && created[created.length - 1].total < pr.topAmount ? { target: pr.topTarget, total: pr.topAmount } : null;
+  return created.map((c) => ({ ...c, next }));
 }
 
 // Tell the rep and the owner, once per credited milestone: the notice is tied to the award row, which is
 // written once. Called only after the transaction that wrote the awards has committed.
 async function announce(salesRepId, created) {
-  if (!created || !created.length) return;
+  // Told when the bonus unlocks and when it reaches the top — never for each sale's top-up in between.
+  created = (created || []).filter((c) => c.unlockedNow !== false || c.topNow);
+  if (!created.length) return;
   const rep = await prisma.salesRepresentative.findUnique({
     where: { id: salesRepId },
     include: { user: { select: { id: true, name: true } } },
@@ -314,7 +389,7 @@ async function announce(salesRepId, created) {
   for (const c of created) {
     const more = c.total > c.amount;
     const what = c.next
-      ? `Withdraw it now, or keep selling to ${formatCurrency(c.next.target)} for ${formatCurrency(c.next.total)} in total.`
+      ? `Withdraw it now, or keep selling: every sale adds to it, up to ${formatCurrency(c.next.total)} at ${formatCurrency(c.next.target)} sold.`
       : 'Withdraw it whenever you are ready.';
     notification.notifyUser(rep?.user?.id, {
       type: 'GENERAL',
@@ -413,16 +488,9 @@ async function requestBonusTx(tx, salesRepId, amt, notes, include) {
     throw ApiError.badRequest('You have no bonus ready to withdraw yet.');
   }
   if (Math.abs(amt - whole) > 0.005) {
-    // An amount the wallet held earlier in this cycle (500,000 before the second milestone) or more than it
-    // holds is a stale screen; any other amount is an attempt to split it.
-    const before = [];
-    let run = 0;
-    for (const c of w.credits) {
-      run = round2(run + c.amount);
-      if (run < whole) before.push(run);
-    }
-    if (amt > whole || before.some((v) => Math.abs(v - amt) < 0.005)) throw ApiError.conflict(BONUS_CHANGED);
-    throw ApiError.badRequest(`A bonus is withdrawn whole: ${formatCurrency(whole)}. It cannot be split.`);
+    // Since the % rule (27 Nov 2026) the bonus grows with every settled sale, so any other amount is a screen
+    // from before: told to look again, nothing written. A bonus is still withdrawn whole, never split.
+    throw ApiError.conflict(BONUS_CHANGED);
   }
   const withdrawal = await tx.commissionWithdrawal.create({
     data: {

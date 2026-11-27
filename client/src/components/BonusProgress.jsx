@@ -1,5 +1,4 @@
 import clsx from 'clsx';
-import { CheckCircle2 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { EARN_LIGHT, earnA } from '@/lib/brand';
 import { Ring } from '@/components/Ring';
@@ -22,7 +21,8 @@ export function PaidBonuses({ items, history }) {
       id: h.id,
       amount: h.amount,
       paidAt: h.paidAt || h.decidedAt || h.requestedAt,
-      target: (h.credits || []).reduce((m, c) => Math.max(m, Number(c.target) || 0), 0),
+      // What he had sold for it (the % rule tops one row up past its tier), else the tier's target.
+      target: (h.credits || []).reduce((m, c) => Math.max(m, Number(c.sales) || Number(c.target) || 0), 0),
     })),
     ...(items || []),
   ].sort((a, b) => new Date(b.paidAt) - new Date(a.paidAt));
@@ -48,33 +48,34 @@ export function PaidBonuses({ items, history }) {
 
 // Where his bonus money is: in the wallet, waiting for payment, withdrawn — three small figures, the way the
 // wallet card shows its own, and one plain sentence about what he can do. Nothing to show, nothing drawn.
-function BonusWallet({ p }) {
+function BonusWallet({ p, said = false }) {
   const w = p.wallet || {};
   const inWallet = Number(w.available) || 0;
   const pending = Number(w.pending) || 0;
   const paid = Number(w.paid) || 0;
   if (!(inWallet > 0 || pending > 0 || paid > 0)) return null;
   const next = p.next;
+  // `said`: the amount is already written under the ring (the % rule), so it is not repeated here, and a figure
+  // of nothing is left out (Nino, 27 Nov 2026: "repeating for no reason").
   const figs = [
-    { label: 'In your wallet', value: inWallet, tone: inWallet > 0 ? 'text-emerald-300' : 'text-foreground/85' },
-    { label: 'Waiting for payment', value: pending, tone: pending > 0 ? 'text-amber-300' : 'text-foreground/85' },
-    { label: 'Withdrawn', value: paid, tone: 'text-foreground/85' },
-  ];
+    !said && { label: 'In your wallet', value: inWallet, tone: inWallet > 0 ? 'text-emerald-300' : 'text-foreground/85' },
+    (!said || pending > 0) && { label: 'Waiting for payment', value: pending, tone: pending > 0 ? 'text-amber-300' : 'text-foreground/85' },
+    (!said || paid > 0) && { label: 'Withdrawn', value: paid, tone: 'text-foreground/85' },
+  ].filter(Boolean);
   return (
     <>
-      <dl className="mt-7 grid grid-cols-3 gap-x-3 text-center">
+      {figs.length > 0 && <dl className="mt-7 grid gap-x-3 text-center" style={{ gridTemplateColumns: `repeat(${figs.length}, minmax(0, 1fr))` }}>
         {figs.map((f) => (
           <div key={f.label} className="min-w-0">
             <dt className="text-[10px] leading-tight text-faint">{f.label}</dt>
             <dd className={clsx('mt-1 whitespace-nowrap text-[13px] font-semibold tabular-nums', f.tone)}>{formatCurrency(f.value)}</dd>
           </div>
         ))}
-      </dl>
-      <p className="mt-3 text-center text-xs leading-snug text-muted [text-wrap:pretty]">
+      </dl>}
+      <p className={clsx('text-center leading-snug [text-wrap:pretty]', said ? 'mt-5 text-[11px] text-faint' : 'mt-3 text-xs text-muted')}>
         {inWallet > 0
           ? (next && !p.frozen
-            // The choice itself is the green note at the top; here only the rule that goes with it.
-            ? <>Keep selling to {formatCurrency(next.target)} for {formatCurrency(next.bonusAmount)} in total. Withdrawing starts your bonus count again from zero.</>
+            ? <>Withdrawing starts your count again from zero.</>
             : <>Withdraw it from your wallet whenever you are ready. Withdrawing starts your bonus count again from zero.</>)
           : pending > 0
             ? <>Your bonus withdrawal is waiting for payment. Your count started again from zero when you asked for it{p.claimable ? '; a bonus reached since then goes into your wallet once it is paid' : ''}.</>
@@ -103,6 +104,10 @@ export default function BonusProgress({ p }) {
   const tiers = done.length ? p.tiers.filter((t) => !done.includes(t)) : p.tiers;
   const cols = Math.min(tiers.length, 3);
   const big = tiers.length === 1;
+  // The % rule (27 Nov 2026): once the first bonus is collected, the one ring left shows his MONEY as a share
+  // of the top (516,500 of 1,000,000 = 52%), with the amount earned written under it — not the sales count.
+  const pr = p.percent;
+  const money = done.length > 0 && pr && pr.topAmount > 0 ? { pct: Math.max(0, Math.min(100, Number(pr.percent) || 0)), earned: banked } : null;
 
   return (
     // No card round it (Nino, 11 Nov 2026: "I don't like the big shape" — he likes the galaxy behind):
@@ -110,22 +115,14 @@ export default function BonusProgress({ p }) {
     <div className="px-1 pt-2">
       <p className="text-xs font-medium text-muted">Sales bonus</p>
 
-      {done.length > 0 && (
-        <div className="mx-auto mt-4 flex max-w-sm items-start gap-2.5 rounded-2xl bg-emerald-500/[0.08] px-3.5 py-2.5 ring-1 ring-inset ring-emerald-400/20">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
-          <p className="text-[12.5px] leading-snug text-foreground/90">
-            <span className="font-semibold text-emerald-300">{formatCurrency(banked)} bonus is ready.</span>{' '}
-            Withdraw it, or keep going for {formatCurrency(next.bonusAmount)}.
-          </p>
-        </div>
-      )}
-
       <div className="mt-6 grid gap-x-3 gap-y-8" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {tiers.map((t) => {
           const current = next && t.ruleId === next.ruleId;
-          const pct = t.reached
-            ? 100
-            : Math.max(0, Math.min(100, Math.round(Number.isFinite(t.progress) ? t.progress : (p.sales / Math.max(1, t.target)) * 100)));
+          const pct = money
+            ? money.pct
+            : t.reached
+              ? 100
+              : Math.max(0, Math.min(100, Math.round(Number.isFinite(t.progress) ? t.progress : (p.sales / Math.max(1, t.target)) * 100)));
           const color = t.reached ? GREEN : current ? NOW_RING : LATER_RING;
           return (
             <div key={t.ruleId} className="flex min-w-0 flex-col items-center text-center">
@@ -134,10 +131,20 @@ export default function BonusProgress({ p }) {
                   <span className={clsx('font-bold leading-none tabular-nums', big ? 'text-xl' : 'text-base', t.reached ? 'text-emerald-300' : 'text-foreground')}>{pct}%</span>
                 </Ring>
               </div>
-              <p className={clsx('mt-2.5 text-[15px] font-semibold tabular-nums', t.reached ? 'text-emerald-300' : 'text-foreground')}>
-                {formatCurrency(t.bonusAmount)}
-              </p>
-              <p className="text-[11px] tabular-nums text-muted">Sell {formatCurrency(t.target)}</p>
+              {money ? (
+                <>
+                  {/* The amount once, then what it is: the % above is its share of the top. */}
+                  <p className="mt-2.5 text-[18px] font-semibold tabular-nums text-emerald-300">{formatCurrency(money.earned)}</p>
+                  <p className="text-[11px] tabular-nums text-muted">ready to withdraw · of {formatCurrency(pr.topAmount)}</p>
+                </>
+              ) : (
+                <>
+                  <p className={clsx('mt-2.5 text-[15px] font-semibold tabular-nums', t.reached ? 'text-emerald-300' : 'text-foreground')}>
+                    {formatCurrency(t.bonusAmount)}
+                  </p>
+                  <p className="text-[11px] tabular-nums text-muted">Sell {formatCurrency(t.target)}</p>
+                </>
+              )}
               {/* Reached in this cycle: credited into his wallet (nothing to ask for), or, while a bonus
                   withdrawal waits, added once that one is paid. */}
               {t.reached && (t.credited || p.frozen) && (
@@ -150,13 +157,24 @@ export default function BonusProgress({ p }) {
         })}
       </div>
 
-      <p className="mt-7 text-center text-[13px] text-muted">
-        {next
-          ? <><span className="font-medium text-foreground">{formatCurrency(next.remaining)}</span> to go for the next bonus</>
-          : <span className="font-medium text-emerald-300">Every bonus reached</span>}
+      <p className="mt-7 text-center text-[13px] text-muted [text-wrap:pretty]">
+        {money
+          ? <>
+              {pr.perMillion > 0 && <span className="block"><span className="font-medium text-foreground">+{formatCurrency(pr.perMillion)}</span> for every {formatCurrency(1000000)} sold</span>}
+              <span className="mt-0.5 block text-[12px] text-faint">{formatCurrency(next.remaining)} more to reach the top</span>
+            </>
+          : next
+            ? <><span className="font-medium text-foreground">{formatCurrency(next.remaining)}</span> to go for the next bonus</>
+            : <span className="font-medium text-emerald-300">Every bonus reached</span>}
       </p>
+      {/* Before the first bonus: how it works, in one line (the % rule, 27 Nov 2026). */}
+      {!money && next && pr && !pr.unlocked && pr.topTarget > pr.unlockTarget && (
+        <p className="mx-auto mt-2 max-w-sm text-center text-[11.5px] leading-snug text-faint [text-wrap:pretty]">
+          Collect {formatCurrency(pr.unlockAmount)} at {formatCurrency(pr.unlockTarget)} sold. After that every sale adds to it, up to {formatCurrency(pr.topAmount)} at {formatCurrency(pr.topTarget)}.
+        </p>
+      )}
 
-      <BonusWallet p={p} />
+      <BonusWallet p={p} said={Boolean(money)} />
     </div>
   );
 }

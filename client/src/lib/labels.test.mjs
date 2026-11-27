@@ -202,6 +202,26 @@ test('a bonus in the wallet shows the wallet figure; a waiting withdrawal never 
   assert.equal(frozen.waiting, 1000000);
 });
 
+// The % rule (27 Nov 2026): once the first bonus is collected, the Home row shows his money as a share of
+// the top — 516,500 of 1,000,000 = 52% — not the sales count (68%).
+test('under the % rule the Home row is his money as a share of the top', () => {
+  const tiers = [
+    { ruleId: 'a', target: 10000000, bonusAmount: 500000, progress: 100, reached: true, credited: true },
+    { ruleId: 'b', target: 15000000, bonusAmount: 1000000, progress: 68, reached: false, credited: false, remaining: 4835000 },
+  ];
+  const r = bonusRow({
+    configured: true, sales: 10165000, claimable: tiers[0], next: tiers[1], tiers,
+    wallet: { available: 516500, pending: 0 },
+    percent: { unlockTarget: 10000000, unlockAmount: 500000, topTarget: 15000000, topAmount: 1000000, perMillion: 100000, unlocked: true, earned: 516500, percent: 52, reachedTop: false },
+  });
+  assert.equal(r.ready, false);
+  assert.equal(r.banked, 516500);
+  assert.equal(r.pct, 52);
+  assert.equal(r.barPct, 52);
+  assert.equal(r.reward, 1000000);
+  assert.deepEqual(r.markers, [{ at: 50, passed: true }]);
+});
+
 test('the wallet row keeps a negative balance and blames the fines only when they explain it', () => {
   const r = walletRow({ minWithdrawal: 250000, available: -6500, penalties: 20000, eligible: false, pendingRequests: 0 });
   assert.equal(r.balance, -6500);

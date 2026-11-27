@@ -1,8 +1,9 @@
 'use strict';
 
-// ── Bonus in the wallet (owner, 14 Nov 2026) ──────────────────────────────────────────────────────────
-// Tiers are totals: 10,000,000 sold → 500,000; 15,000,000 → 1,000,000. Reaching a tier credits the wallet
-// (500,000, then another 500,000), once per tier per cycle. The rep withdraws the WHOLE bonus as one BONUS
+// ── Bonus in the wallet (owner, 14 Nov 2026; the % rule, 27 Nov 2026) ─────────────────────────────────
+// Tiers: 10,000,000 sold → 500,000; 15,000,000 → 1,000,000. The first is collected first (nothing before
+// 10M); from there every sale adds to it in a straight line to 1,000,000 at 15M (100,000 per 1,000,000 sold),
+// topping up the cycle's one CREDITED row. The rep withdraws the WHOLE bonus as one BONUS
 // request, which ends the cycle; or he keeps selling to 15M first. Commission and bonus never pay for each
 // other. A bonus withdrawal waiting freezes the wallet; rejecting it reopens the cycle; paying it starts the
 // next cycle from the request. Only the owner pays a bonus. The database is an in-memory one that runs the
@@ -95,6 +96,8 @@ function world({ commissionEarned = 300000, tiers = TIERS, legacyPaidAt = null }
         t.awards.push(row);
         return row;
       },
+      // The % rule tops up the cycle's row as sales grow (27 Nov 2026).
+      update: async ({ where, data }) => Object.assign(t.awards.find((a) => a.id === where.id), data),
     },
     sale: {
       aggregate: async ({ where }) => ({ _sum: { total: t.sales.filter((s) => matches(s, where)).reduce((x, s) => x + s.total, 0) } }),
@@ -228,7 +231,7 @@ test('10M credits 500,000 once, however many times or ways it is asked', async (
   assert.equal(notices.admin[0].entityId, t.awards[0].id);
 });
 
-test('15M credits another 500,000: 1,000,000 in the cycle, never 1,500,000', async () => {
+test('15M tops the cycle up to 1,000,000, never 1,500,000', async () => {
   const { t, bonus, sell } = world();
   sell(10000000);
   await bonus.creditMilestones('r1');
@@ -236,22 +239,63 @@ test('15M credits another 500,000: 1,000,000 in the cycle, never 1,500,000', asy
   await bonus.creditMilestones('r1');
   sell(20000000); // far beyond the top tier: nothing more in this cycle
   await bonus.creditMilestones('r1');
-  assert.deepEqual(t.awards.map((a) => a.bonusAmount), [500000, 500000]);
+  assert.deepEqual(t.awards.map((a) => a.bonusAmount), [1000000], 'one row per cycle, topped up');
   const w = await wallet(bonus);
   assert.equal(w.available, 1000000);
-  assert.deepEqual(w.credits.map((c) => c.target), [10000000, 15000000]);
+  assert.deepEqual(w.credits.map((c) => c.target), [10000000]);
 });
 
-test('one approval from 9M to 16M credits both milestones, 1,000,000 in all', async () => {
+// The % rule (Nino, 27 Nov 2026): collect the 500,000 first, then every sale adds to it.
+test('% rule: 500,000 at 10M, then 100,000 for every 1,000,000 more, the ring showing his money', async () => {
+  const { t, bonus, notices, sell } = world();
+  sell(9999999);
+  assert.equal((await wallet(bonus)).available, 0, 'nothing before the first bonus is collected');
+  sell(1); // exactly 10M
+  assert.equal((await wallet(bonus)).available, 500000);
+  sell(165000); // Mrema: 10,165,000
+  let p = await bonus.progressForRep('r1');
+  assert.equal(p.wallet.available, 516500);
+  assert.equal(p.percent.earned, 516500);
+  assert.equal(p.percent.percent, 52);
+  assert.equal(p.percent.perMillion, 100000);
+  sell(3835000); // 14,000,000
+  p = await bonus.progressForRep('r1');
+  assert.equal(p.wallet.available, 900000);
+  assert.equal(p.percent.percent, 90, '90% = 900,000');
+  assert.equal(t.awards.length, 1);
+  assert.equal(t.awards[0].bonusAmount, 900000);
+  // Told when it unlocked — not for each top-up since.
+  assert.equal(notices.user.filter((x) => x.whatsapp?.kind === 'BONUS_UNLOCKED').length, 1);
+  sell(1000000); // 15,000,000: the top, told once more
+  p = await bonus.progressForRep('r1');
+  assert.equal(p.wallet.available, 1000000);
+  assert.equal(p.percent.percent, 100);
+  const told = notices.user.filter((x) => x.whatsapp?.kind === 'BONUS_UNLOCKED');
+  assert.equal(told.length, 2);
+  assert.deepEqual(told[1].whatsapp, { kind: 'BONUS_UNLOCKED', amount: 100000, total: 1000000, nextTarget: null, nextTotal: null });
+});
+
+test('% rule: past 10M by the time it unlocks, he gets what he earned, not just 500,000', async () => {
+  const { t, bonus, sell } = world();
+  sell(9000000);
+  await bonus.creditMilestones('r1');
+  sell(1300000); // one settlement takes him from 9M to 10.3M
+  const [made] = await bonus.creditMilestones('r1');
+  assert.equal(made.amount, 530000);
+  assert.equal(t.awards[0].bonusAmount, 530000);
+  assert.equal((await wallet(bonus)).available, 530000);
+});
+
+test('one approval from 9M to 16M credits the top at once, 1,000,000 in all, told once', async () => {
   const { t, bonus, notices, sell } = world();
   sell(9000000);
   await bonus.creditMilestones('r1');
   assert.equal(t.awards.length, 0);
   sell(7000000);
   const made = await bonus.creditMilestones('r1');
-  assert.deepEqual(made.map((m) => m.amount), [500000, 500000]);
+  assert.deepEqual(made.map((m) => m.amount), [1000000]);
   assert.equal(round(t.awards.reduce((s, a) => s + a.bonusAmount, 0)), 1000000);
-  assert.equal(notices.user.filter((x) => x.whatsapp?.kind === 'BONUS_UNLOCKED').length, 2);
+  assert.equal(notices.user.filter((x) => x.whatsapp?.kind === 'BONUS_UNLOCKED').length, 1);
   assert.equal((await wallet(bonus)).available, 1000000);
 });
 const round = (x) => Math.round(x * 100) / 100;
@@ -261,13 +305,13 @@ test('a bonus request takes the whole bonus and ends the cycle', async () => {
   sell(12000000, new Date(Date.now() - 3600000));
   await bonus.creditMilestones('r1');
   const before = await commission.computeForRep('r1');
-  const w = await ask(500000);
+  const w = await ask(700000); // 12M under the % rule
   assert.equal(w.source, 'BONUS');
-  assert.equal(w.amount, 500000);
+  assert.equal(w.amount, 700000);
   assert.equal(w.status, 'PENDING');
   const p = await bonus.progressForRep('r1');
   assert.equal(p.wallet.available, 0);
-  assert.equal(p.wallet.pending, 500000);
+  assert.equal(p.wallet.pending, 700000);
   assert.equal(p.wallet.frozen, true);
   assert.equal(p.sales, 0, 'his count starts again from zero at the request');
   assert.equal(new Date(p.cycleStart).getTime(), new Date(w.requestedAt).getTime());
@@ -288,11 +332,12 @@ test('a stale amount (500,000 when 1,000,000 is in the wallet) is refused with 4
   assert.equal((await ask(1000000)).amount, 1000000);
 });
 
-test('part of a bonus cannot be taken: 400, nothing written', async () => {
+test('part of a bonus cannot be taken: refused (the screen is told to look again), nothing written', async () => {
   const { t, bonus, sell, ask } = world();
   sell(10000000);
   await bonus.creditMilestones('r1');
-  await assert.rejects(ask(200000), (e) => e.statusCode === 400 && /withdrawn whole/.test(e.message));
+  // The bonus grows with every sale, so a smaller amount is a screen from before (27 Nov 2026).
+  await assert.rejects(ask(200000), (e) => e.statusCode === 409 && e.message === bonus.BONUS_CHANGED);
   assert.equal(t.withdrawals.length, 0);
   // With no bonus at all there is nothing to ask for.
   const empty = world();
@@ -338,8 +383,8 @@ test('a rejected bonus request reopens the cycle: the bonus is back and the coun
   const p = await bonus.progressForRep('r1');
   assert.equal(new Date(p.cycleStart).getTime(), JUL5.getTime(), 'counted from the old start again');
   assert.equal(p.sales, 16000000, 'nothing he sold is lost');
-  // 16M: the second milestone is credited once the cycle is open again.
-  assert.deepEqual(t.awards.map((a) => a.bonusAmount), [500000, 500000]);
+  // 16M: topped up to the top once the cycle is open again.
+  assert.deepEqual(t.awards.map((a) => a.bonusAmount), [1000000]);
   assert.equal(p.wallet.available, 1000000);
   assert.equal(p.wallet.pending, 0);
   assert.equal(p.frozen, false);
@@ -369,7 +414,7 @@ test('a paid bonus starts the next cycle from the request; earlier sales never c
   assert.equal(t.awards.length, 2);
   assert.ok(new Date(t.awards[1].cycleStart).getTime() >= new Date(w.requestedAt).getTime());
   assert.equal(p.history[0].status, 'PAID');
-  assert.deepEqual(p.history[0].credits, [{ amount: 500000, target: 10000000 }]);
+  assert.deepEqual(p.history[0].credits, [{ amount: 500000, target: 10000000, sales: 10000000 }]);
 });
 
 test('commission cannot be withdrawn beyond commission, even when the bonus makes the card bigger', async () => {
@@ -526,7 +571,7 @@ test('the rep is told in plain words: BONUS ADDED, and a bonus withdrawal named 
   const wt = require('../src/services/whatsappText');
   assert.equal(
     wt.repText({ kind: 'BONUS_UNLOCKED', amount: 500000, total: 500000, nextTarget: 15000000, nextTotal: 1000000 }),
-    '*BONUS ADDED*\n\nTSh 500,000 is in your wallet.\n\nWithdraw it now, or keep selling to TSh 15,000,000 for TSh 1,000,000 in total. Withdrawing starts your bonus count again from zero.\n\nZELab',
+    '*BONUS ADDED*\n\nTSh 500,000 is in your wallet.\n\nWithdraw it now, or keep selling: every sale adds to it, up to TSh 1,000,000 at TSh 15,000,000 sold. Withdrawing starts your bonus count again from zero.\n\nZELab',
   );
   assert.equal(
     wt.repText({ kind: 'BONUS_UNLOCKED', amount: 500000, total: 1000000, nextTarget: null }),

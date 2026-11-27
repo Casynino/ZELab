@@ -523,8 +523,9 @@ const repTexts = {
     return rep(
       'BONUS ADDED',
       more ? `${money(amount)} more is in your wallet. Your bonus is now ${money(total)}.` : `${money(amount)} is in your wallet.`,
+      // The % rule (27 Nov 2026): once collected, every sale adds to it, up to the top.
       nextTarget != null
-        ? `Withdraw it now, or keep selling to ${money(nextTarget)} for ${money(nextTotal)} in total. Withdrawing starts your bonus count again from zero.`
+        ? `Withdraw it now, or keep selling: every sale adds to it, up to ${money(nextTotal)} at ${money(nextTarget)} sold. Withdrawing starts your bonus count again from zero.`
         : 'Withdraw it whenever you are ready. Withdrawing starts your bonus count again from zero.',
     );
   },

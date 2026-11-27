@@ -89,7 +89,8 @@ export default function ProgressRows({ commission, bonus, onOpenCommission, forS
     rows.push(
       <Row
         key="commission"
-        label="Wallet"
+        // "Commission" beside "Sales bonus" (Nino, 27 Nov 2026: see how much is in commission and how much in bonus).
+        label="Commission"
         pct={w.pct}
         // Ready: his balance, the money he can take out. Below the line: the minimum he is working towards.
         // Showing the minimum next to "Ready to withdraw" read as "I can withdraw TSh 250,000" (audit rep-app-4).
@@ -100,9 +101,8 @@ export default function ProgressRows({ commission, bonus, onOpenCommission, forS
         // Below zero (fines above earnings) the real balance, in rose, as on the Wallet — never "TSh 0".
         hint={w.negative
           ? <><span className="font-medium text-rose-300">{formatCurrency(w.balance)} · {w.fromFines ? 'overdue fines' : 'paid off by new commission'}</span>{pending}</>
-          : <>{w.avail / w.min >= 0.9
-            ? `Almost there — only ${formatCurrency(w.min - w.avail)} to go`
-            : `${formatCurrency(w.avail)} of ${formatCurrency(w.min)}`}{pending}</>}
+          // What he has, then how much more before he can withdraw (27 Nov 2026), always both.
+          : <><span className="font-medium text-foreground/90">{formatCurrency(w.avail)}</span> · {formatCurrency(Math.max(0, w.min - w.avail))} to go{pending}</>}
         onClick={onOpenCommission}
       />,
     );
@@ -135,13 +135,11 @@ export default function ProgressRows({ commission, bonus, onOpenCommission, forS
           : <>{b.more ? 'In your wallet — withdraw it, or push on' : 'In your wallet — ready to withdraw'}{waiting}</>}
         hint={b.banked > 0
           // The first bonus is in his wallet and the next is still ahead: say the choice, in green (27 Nov 2026).
-          ? <span className="font-medium text-emerald-400">
-              {formatCurrency(b.banked)} {forStaff ? 'in the wallet — the rep can withdraw it or keep going' : 'in your wallet — withdraw it, or keep going'}
-            </span>
-          : <>{aim.progress >= 90
-            ? `Almost there — only ${formatCurrency(aim.remaining)} to go`
-            // The tier's own count: a tier added later counts only from its start (audit money-flows-1).
-            : `${formatCurrency(aim.sales ?? bonus.sales)} of ${formatCurrency(aim.target)}`}{waiting}</>}
+          // Short and plain (Nino, 27 Nov 2026: "nice and short, clean").
+          ? <span className="font-medium text-emerald-400">{formatCurrency(b.banked)} ready</span>
+          // What he has sold towards the bonus, then how much more to unlock it (27 Nov 2026), always both.
+          // The tier's own count: a tier added later counts only from its start (audit money-flows-1).
+          : <><span className="font-medium text-foreground/90">{formatCurrency(aim.sales ?? bonus.sales)}</span> sold · {formatCurrency(aim.remaining)} to go{waiting}</>}
         markers={b.markers}
         onClick={onOpenCommission}
       />,
