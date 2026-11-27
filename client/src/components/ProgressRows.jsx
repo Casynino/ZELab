@@ -133,10 +133,15 @@ export default function ProgressRows({ commission, bonus, onOpenCommission, forS
         readyLabel={forStaff
           ? 'In the wallet — the rep withdraws it'
           : <>{b.more ? 'In your wallet — withdraw it, or push on' : 'In your wallet — ready to withdraw'}{waiting}</>}
-        hint={<>{aim.progress >= 90
-          ? `Almost there — only ${formatCurrency(aim.remaining)} to go`
-          // The tier's own count: a tier added later counts only from its start (audit money-flows-1).
-          : `${formatCurrency(aim.sales ?? bonus.sales)} of ${formatCurrency(aim.target)}`}{waiting}</>}
+        hint={b.banked > 0
+          // The first bonus is in his wallet and the next is still ahead: say the choice, in green (27 Nov 2026).
+          ? <span className="font-medium text-emerald-400">
+              {formatCurrency(b.banked)} {forStaff ? 'in the wallet — the rep can withdraw it or keep going' : 'in your wallet — withdraw it, or keep going'}
+            </span>
+          : <>{aim.progress >= 90
+            ? `Almost there — only ${formatCurrency(aim.remaining)} to go`
+            // The tier's own count: a tier added later counts only from its start (audit money-flows-1).
+            : `${formatCurrency(aim.sales ?? bonus.sales)} of ${formatCurrency(aim.target)}`}{waiting}</>}
         markers={b.markers}
         onClick={onOpenCommission}
       />,

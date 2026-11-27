@@ -108,6 +108,10 @@ export function bonusRow(bonus) {
   const inWallet = w ? Number(w.available) || 0 : Number(bonus.claimable?.bonusAmount) || 0;
   const waiting = w ? Math.max(0, Number(w.pending) || 0) : 0;
   const more = Boolean(bonus.next);
+  // In his wallet with a bigger bonus still ahead (Nino, 27 Nov 2026: "don't say 100%, it should continue to
+  // count for 1,000,000"): the row keeps counting to the next tier — its percentage, its bar, its total — and
+  // `banked` says what is already in the wallet, ready to withdraw. Only with no tier left is it shown whole.
+  if (inWallet > 0 && more) return { ready: false, banked: inWallet, pct: track.pct, barPct: track.barPct, markers: track.markers, reward: Number(track.aim.bonusAmount) || 0, aim: track.aim, waiting, more };
   if (inWallet > 0) return { ready: true, pct: 100, barPct: 100, markers: [], reward: inWallet, aim: track.aim, waiting, more };
   return { ready: false, pct: track.pct, barPct: track.barPct, markers: track.markers, reward: Number(track.aim.bonusAmount) || 0, aim: track.aim, waiting, more };
 }

@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { CheckCircle2 } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { EARN_LIGHT, earnA } from '@/lib/brand';
 import { Ring } from '@/components/Ring';
@@ -72,7 +73,8 @@ function BonusWallet({ p }) {
       <p className="mt-3 text-center text-xs leading-snug text-muted [text-wrap:pretty]">
         {inWallet > 0
           ? (next && !p.frozen
-            ? <>Withdraw it now, or keep selling to {formatCurrency(next.target)} for {formatCurrency(next.bonusAmount)} in total. Withdrawing starts your bonus count again from zero.</>
+            // The choice itself is the green note at the top; here only the rule that goes with it.
+            ? <>Keep selling to {formatCurrency(next.target)} for {formatCurrency(next.bonusAmount)} in total. Withdrawing starts your bonus count again from zero.</>
             : <>Withdraw it from your wallet whenever you are ready. Withdrawing starts your bonus count again from zero.</>)
           : pending > 0
             ? <>Your bonus withdrawal is waiting for payment. Your count started again from zero when you asked for it{p.claimable ? '; a bonus reached since then goes into your wallet once it is paid' : ''}.</>
@@ -92,7 +94,15 @@ export default function BonusProgress({ p }) {
   if (!p?.configured || !p.tiers?.length) return p?.wallet ? <div className="px-1 pt-2"><BonusWallet p={p} /></div> : null;
 
   const next = p.next;
-  const cols = Math.min(p.tiers.length, 3);
+  // A bonus already in his wallet, with a bigger one ahead (Nino, 27 Nov 2026): its ring is done, so only the
+  // rings still to reach are drawn — one, for the 1,000,000 — and a green note says the 500,000 is ready to
+  // withdraw or to keep going. Before any bonus is reached, every ring shows, as before; a ring reached while a
+  // bonus withdrawal waits ("Added once paid") stays.
+  const banked = Number(p.wallet?.available) || 0;
+  const done = next && !p.frozen && banked > 0 ? p.tiers.filter((t) => t.reached && t.credited) : [];
+  const tiers = done.length ? p.tiers.filter((t) => !done.includes(t)) : p.tiers;
+  const cols = Math.min(tiers.length, 3);
+  const big = tiers.length === 1;
 
   return (
     // No card round it (Nino, 11 Nov 2026: "I don't like the big shape" — he likes the galaxy behind):
@@ -100,8 +110,18 @@ export default function BonusProgress({ p }) {
     <div className="px-1 pt-2">
       <p className="text-xs font-medium text-muted">Sales bonus</p>
 
+      {done.length > 0 && (
+        <div className="mx-auto mt-4 flex max-w-sm items-start gap-2.5 rounded-2xl bg-emerald-500/[0.08] px-3.5 py-2.5 ring-1 ring-inset ring-emerald-400/20">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+          <p className="text-[12.5px] leading-snug text-foreground/90">
+            <span className="font-semibold text-emerald-300">{formatCurrency(banked)} bonus is ready.</span>{' '}
+            Withdraw it, or keep going for {formatCurrency(next.bonusAmount)}.
+          </p>
+        </div>
+      )}
+
       <div className="mt-6 grid gap-x-3 gap-y-8" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-        {p.tiers.map((t) => {
+        {tiers.map((t) => {
           const current = next && t.ruleId === next.ruleId;
           const pct = t.reached
             ? 100
@@ -110,8 +130,8 @@ export default function BonusProgress({ p }) {
           return (
             <div key={t.ruleId} className="flex min-w-0 flex-col items-center text-center">
               <div style={{ filter: `drop-shadow(0 0 7px ${t.reached ? 'rgba(52,211,153,0.35)' : current ? earnA(0.38) : earnA(0.14)})` }}>
-                <Ring size={84} stroke={7} total={100} segments={[{ value: pct, color }]}>
-                  <span className={clsx('text-base font-bold leading-none tabular-nums', t.reached ? 'text-emerald-300' : 'text-foreground')}>{pct}%</span>
+                <Ring size={big ? 108 : 84} stroke={big ? 8 : 7} total={100} segments={[{ value: pct, color }]}>
+                  <span className={clsx('font-bold leading-none tabular-nums', big ? 'text-xl' : 'text-base', t.reached ? 'text-emerald-300' : 'text-foreground')}>{pct}%</span>
                 </Ring>
               </div>
               <p className={clsx('mt-2.5 text-[15px] font-semibold tabular-nums', t.reached ? 'text-emerald-300' : 'text-foreground')}>

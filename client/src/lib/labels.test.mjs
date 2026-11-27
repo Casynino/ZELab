@@ -145,7 +145,9 @@ test('archived reports are named on the Tanzanian calendar in any device time zo
 });
 
 // ── The two rows on the rep's Home (audit, 12 Nov 2026) ──────────────────────────────────────────────
-test('a reached bonus shows as that bonus, whole, not the next tier', () => {
+// Since 27 Nov 2026 (Nino: "don't say 100%, it should continue to count for 1,000,000"): a reached bonus with
+// a bigger one still ahead keeps counting to that one; what is already in hand is `banked`.
+test('a reached bonus with another ahead keeps counting to it, with the reached one banked', () => {
   const nyoya = {
     configured: true,
     sales: 1300000,
@@ -157,11 +159,12 @@ test('a reached bonus shows as that bonus, whole, not the next tier', () => {
     ],
   };
   const r = bonusRow(nyoya);
-  assert.equal(r.ready, true);
-  assert.equal(r.reward, 50000); // not the next tier's 500,000
-  assert.equal(r.pct, 100);
-  assert.equal(r.barPct, 100);
-  assert.deepEqual(r.markers, []);
+  assert.equal(r.ready, false, 'not "100%": the next bonus is still ahead');
+  assert.equal(r.banked, 50000); // the reached bonus, in hand
+  assert.equal(r.reward, 500000); // the bonus the bar now leads to
+  assert.equal(r.pct, 13);
+  assert.equal(r.markers.length, 2);
+  assert.equal(r.markers[0].passed, true);
   // Nothing reached yet: the way to the next tier, as before.
   const chasing = bonusRow(MREMA);
   assert.equal(chasing.ready, false);
@@ -179,8 +182,10 @@ test('a bonus in the wallet shows the wallet figure; a waiting withdrawal never 
     configured: true, sales: 11000000, claimable: tiers[0], next: tiers[1], tiers,
     wallet: { available: 500000, pending: 0 },
   });
-  assert.equal(held.ready, true);
-  assert.equal(held.reward, 500000);
+  assert.equal(held.ready, false); // keeps counting to the 15M tier (27 Nov 2026)
+  assert.equal(held.banked, 500000); // the wallet figure, ready to withdraw
+  assert.equal(held.reward, 1000000); // the 15M tier's total
+  assert.equal(held.pct, 73);
   assert.equal(held.more, true); // the 15M tier is still ahead in this cycle
   const both = bonusRow({
     configured: true, sales: 15200000, claimable: { ...tiers[1], reached: true }, next: null,
