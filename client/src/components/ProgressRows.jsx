@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { ChevronsRight } from 'lucide-react';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { bonusRow, walletRow } from '@/lib/labels';
 
@@ -6,11 +7,11 @@ import { bonusRow, walletRow } from '@/lib/labels';
 // visible"), with one small word after it; and the target, small and quiet, on the right. No "to go".
 const Amount = ({ value, word, tone = 'text-foreground' }) => (
   <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-    <span className={clsx('text-[16px] font-bold leading-none tabular-nums', tone)}>{value}</span>
-    {word && <span className={clsx('text-[11px] font-medium', tone === 'text-foreground' ? 'text-muted' : tone)}>{word}</span>}
+    <span className={clsx('text-[13.5px] font-semibold leading-none tabular-nums', tone)}>{value}</span>
+    {word && <span className={clsx('text-[10.5px] font-medium leading-none', tone === 'text-foreground' ? 'text-muted' : tone)}>{word}</span>}
   </span>
 );
-const Target = ({ children }) => <span className="shrink-0 whitespace-nowrap text-[11.5px] tabular-nums text-muted">{children}</span>;
+const Target = ({ children }) => <span className="shrink-0 whitespace-nowrap text-[11px] leading-none tabular-nums text-muted">{children}</span>;
 
 // A rep is running at two things at once — a withdrawal minimum and a bonus
 // tier — and both ask the same question: how far along, how much is left, what
@@ -33,12 +34,16 @@ function Row({ label, pct, barPct, hint, reward, ready, readyLabel, markers = []
           a percentage is one glance, and the amounts stay legible below it. */}
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium text-muted">{label}</p>
-        <span className={clsx(
-          'text-xl font-bold leading-none tabular-nums',
-          // Gold, not the brand red: red reads as money owed (Nino, 15 Nov 2026).
-          ready ? 'text-emerald-400' : 'text-earn-300',
-        )}>
-          {Math.round(width)}<span className="text-xs font-semibold text-faint">%</span>
+        <span className="flex items-center gap-1.5">
+          <span className={clsx(
+            'text-xl font-bold leading-none tabular-nums',
+            // Gold, not the brand red: red reads as money owed (Nino, 15 Nov 2026).
+            ready ? 'text-emerald-400' : 'text-earn-300',
+          )}>
+            {Math.round(width)}<span className="text-xs font-semibold text-faint">%</span>
+          </span>
+          {/* The small moving arrow, as on the wallet card: the card opens (Nino, 27 Nov 2026). */}
+          {onClick && <ChevronsRight className="wallet-nudge h-3.5 w-3.5 shrink-0 text-white/50" strokeWidth={2.4} aria-hidden="true" />}
         </span>
       </div>
 
@@ -101,7 +106,7 @@ export default function ProgressRows({ commission, bonus, onOpenCommission, forS
       <Row
         key="commission"
         // "Commission" beside "Sales bonus" (Nino, 27 Nov 2026: see how much is in commission and how much in bonus).
-        label="Commission"
+        label="Earnings"
         pct={w.pct}
         // Ready: his balance, the money he can take out. Below the line: the minimum he is working towards.
         // Showing the minimum next to "Ready to withdraw" read as "I can withdraw TSh 250,000" (audit rep-app-4).
@@ -136,7 +141,7 @@ export default function ProgressRows({ commission, bonus, onOpenCommission, forS
     rows.push(
       <Row
         key="bonus"
-        // Just "Bonus" (Nino, 27 Nov 2026).
+        // "Earnings" and "Bonus" (Nino, 27 Nov 2026).
         label="Bonus"
         pct={b.pct}
         barPct={b.barPct}
