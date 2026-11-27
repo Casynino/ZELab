@@ -182,6 +182,13 @@ function world({ commissionEarned = 300000, tiers = TIERS, legacyPaidAt = null }
   // finance-business-money.db.test.js. Here it only records that it was asked, once per payout.
   const payouts = [];
   stub('../src/services/finance.service', { recordPayoutFromAccount: async (_tx, w, opts) => { payouts.push({ id: w.id, ...opts }); return {}; } });
+  // The owner's WhatsApp (27 Nov 2026): BONUS READY at the unlock and at the top; withdrawals as before.
+  const ownerTexts = [];
+  stub('../src/services/whatsappNotify.service', {
+    background: (p) => Promise.resolve(p).catch(() => {}),
+    bonusReadyAlert: async (a) => { ownerTexts.push(a); return { queued: true }; },
+    withdrawalRequested: async () => ({ queued: true }),
+  });
   const bonus = fresh('../src/services/bonus.service');
   const commission = fresh('../src/services/commission.service');
 
@@ -190,7 +197,7 @@ function world({ commissionEarned = 300000, tiers = TIERS, legacyPaidAt = null }
   const ask = (amount, source = 'BONUS') => commission.requestWithdrawal('r1', amount, null, { id: 'u1' }, { source });
   const admin = { id: 'admin', role: 'ADMIN' };
   const staff = { id: 'staff', role: 'WAREHOUSE_STAFF' };
-  return { t, bonus, commission, notices, sell, ask, admin, staff, payouts };
+  return { t, bonus, commission, notices, sell, ask, admin, staff, payouts, ownerTexts };
 }
 
 const wallet = async (bonus) => (await bonus.progressForRep('r1')).wallet;
@@ -273,6 +280,24 @@ test('% rule: 500,000 at 10M, then 100,000 for every 1,000,000 more, the ring sh
   const told = notices.user.filter((x) => x.whatsapp?.kind === 'BONUS_UNLOCKED');
   assert.equal(told.length, 2);
   assert.deepEqual(told[1].whatsapp, { kind: 'BONUS_UNLOCKED', amount: 100000, total: 1000000, nextTarget: null, nextTotal: null });
+});
+
+test('the owner gets BONUS READY when the bonus unlocks and when it reaches the top — not for each top-up', async () => {
+  const { bonus, sell, ownerTexts } = world();
+  sell(10165000);
+  await bonus.creditMilestones('r1');
+  assert.equal(ownerTexts.length, 1);
+  assert.equal(ownerTexts[0].amount, 516500);
+  assert.equal(ownerTexts[0].top, false);
+  assert.equal(ownerTexts[0].topAmount, 1000000);
+  sell(2000000); // a top-up: nothing to the owner
+  await bonus.creditMilestones('r1');
+  assert.equal(ownerTexts.length, 1);
+  sell(5000000); // the top
+  await bonus.creditMilestones('r1');
+  assert.equal(ownerTexts.length, 2);
+  assert.equal(ownerTexts[1].amount, 1000000);
+  assert.equal(ownerTexts[1].top, true);
 });
 
 test('% rule: past 10M by the time it unlocks, he gets what he earned, not just 500,000', async () => {

@@ -50,6 +50,7 @@ const TYPES = {
   SETTLEMENT_SUBMITTED: { label: 'Settlement submitted', priority: 'ACTION' },
   RETURN_SUBMITTED: { label: 'Return request submitted', priority: 'ACTION' },
   COMMISSION_READY: { label: 'Rep commission ready for withdrawal', priority: 'INFO' },
+  BONUS_READY: { label: 'Rep bonus ready to withdraw (when it unlocks and when it reaches the top)', priority: 'INFO' },
   WITHDRAWAL_REQUESTED: { label: 'Rep asked to withdraw commission or bonus (with where to send it)', priority: 'ACTION' },
   LOW_STOCK: { label: 'Low stock alert', priority: 'WARNING' },
   OUT_OF_STOCK: { label: 'Out of stock alert', priority: 'CRITICAL' },
@@ -656,6 +657,24 @@ async function commissionReadyCheck(salesRepId) {
   });
 }
 
+// 8b. Bonus ready — a rep's bonus unlocked, or reached the top (27 Nov 2026). To the owner, like COMMISSION
+// READY; the rep is told on his own WhatsApp by the bonus notice. Once per bonus row per event (unlock / top).
+async function bonusReadyAlert({ salesRepId, awardId, amount, sales, topAmount, topTarget, top }) {
+  if (!salesRepId || !awardId || !(Number(amount) > 0)) return { queued: false, reason: 'nothing' };
+  const rep = await prisma.salesRepresentative.findUnique({
+    where: { id: salesRepId },
+    include: { user: { select: { name: true } } },
+  });
+  if (!rep) return { queued: false, reason: 'rep-not-found' };
+  const text = wt.owner.bonusReady({ rep: rep.user?.name || rep.code, amount, sales, topAmount, topTarget, top });
+  return queue('BONUS_READY', {
+    dedupeKey: `bonusready:${awardId}:${top ? 'top' : 'unlock'}`,
+    refType: 'BonusAward',
+    refId: awardId,
+    text,
+  });
+}
+
 // 10 & 11. Low stock / out of stock: ONE list for every product that is low or out.
 // Nino, 12 Nov 2026: at 09:00 every low product sent its own WhatsApp, the batch used up the owner's
 // 14-per-4-hours budget, and the urgent alerts kept the 21:00 daily report waiting until it failed. Now the
@@ -1215,6 +1234,7 @@ module.exports = {
   returnSubmitted,
   withdrawalRequested,
   commissionReadyCheck,
+  bonusReadyAlert,
   stockAlertForProduct,
   scanStockAlerts,
   dailySummary,

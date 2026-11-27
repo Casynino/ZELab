@@ -193,6 +193,18 @@ const owner = {
     ),
   ),
 
+  // A rep's bonus is ready to withdraw (27 Nov 2026, Nino: "admin should get a text when the bonus is ready, just
+  // like commission"): sent when it unlocks and when it reaches the top — never for each sale in between.
+  bonusReady: ({ rep, amount, sales, topAmount, topTarget, top }) => doc(
+    bold('BONUS READY'),
+    `Rep: ${rep}`,
+    lines(
+      `Bonus: ${money(amount)}${top ? ' (the top)' : ''}`,
+      Number(sales) > 0 && `Sold: ${money(sales)}`,
+      !top && topAmount > 0 && `Grows to ${money(topAmount)} at ${money(topTarget)} sold`,
+    ),
+  ),
+
   // Every low and out-of-stock product in ONE message (Nino, 12 Nov 2026: one text per product used up the
   // WhatsApp budget and the daily report did not go). His own format, word for word, with the products
   // numbered (1), (2), (3) (first "only use abc", then 12 Nov: "(1) Name" in every list, no dash): the heading, then

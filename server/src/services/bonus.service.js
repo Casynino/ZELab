@@ -406,6 +406,21 @@ async function announce(salesRepId, created) {
       entityType: 'BonusAward',
       entityId: c.award.id,
     }).catch(() => {});
+    // The owner's WhatsApp, like COMMISSION READY (27 Nov 2026): when the bonus unlocks and when it reaches the top.
+    try {
+      const wa = require('./whatsappNotify.service');
+      wa.background(wa.bonusReadyAlert({
+        salesRepId,
+        awardId: c.award.id,
+        amount: c.total,
+        sales: toNumber(c.award.qualifyingSales),
+        topAmount: c.next ? c.next.total : c.total,
+        topTarget: c.next ? c.next.target : null,
+        top: !c.next,
+      }));
+    } catch {
+      // A WhatsApp that cannot be queued never stops the bonus.
+    }
     notification.notifyAdmins({
       type: 'GENERAL',
       severity: 'INFO',
