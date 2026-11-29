@@ -58,7 +58,7 @@ export function keyFirstEntry(win = globalThis.window) {
 
 /*
  * Keys the entry and loads the kept places. The browser's own restore is switched off only while the app's
- * pages are on screen (Layout's useScrollMemory), so the sign-in page and /nino keep it (navigation-3b).
+ * pages are on screen (Layout's useScrollMemory), so the sign-in page keeps it (navigation-3b).
  */
 export function installScrollMemory(win = globalThis.window) {
   if (!win?.history) return;

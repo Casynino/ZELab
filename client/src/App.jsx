@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { CREATOR_URL } from '@/lib/brand';
 import Layout from '@/components/Layout';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useAuth } from '@/context/AuthContext';
@@ -6,12 +8,16 @@ import { ROLES } from '@/lib/constants';
 import ThemeColor from '@/components/ThemeColor';
 import { lazyPage, WarmPages } from '@/components/LazyPage';
 
+function ToCreator() {
+  useEffect(() => { window.location.replace(CREATOR_URL); }, []);
+  return null;
+}
+
 // Every page is its own file (see lib/pages.js): the first screen downloads the
 // shell and that one page, not the whole app. The files of the pages in a
 // person's menu are fetched in the quiet after the first screen and the moment
 // a link is touched, so a click finds its page already here.
 const Login = lazyPage('Login');
-const Nino = lazyPage('Nino');
 const Dashboard = lazyPage('Dashboard');
 const RepDashboard = lazyPage('RepDashboard');
 const Products = lazyPage('Products');
@@ -79,7 +85,9 @@ export default function App() {
       <Route path="/login" element={<><WarmPages /><Login /></>} />
       {/* Public on purpose: it hangs off the sign-in screen, so everyone who
           would ever read it is signed out. It shows nothing of the business. */}
-      <Route path="/nino" element={<Nino />} />
+      {/* The old portfolio page is gone (30 Nov 2026): its address goes to the live one. On the site Vercel answers
+          /nino first with a permanent redirect (vercel.json); this covers the dev server and a link inside the app. */}
+      <Route path="/nino/*" element={<ToCreator />} />
 
       <Route
         element={

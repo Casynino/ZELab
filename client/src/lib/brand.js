@@ -30,3 +30,7 @@ export const EARN = '#c9973a';
 export const EARN_LIGHT = '#e9c77b';
 export const EARN_RGB = '201, 151, 58';
 export const earnA = (a) => `rgba(${EARN_RGB}, ${a})`;
+
+// Nino's portfolio, where the "by Nino" credit goes (30 Nov 2026: the live portfolio with all his projects
+// replaced the old /nino page). One place for the address; vercel.json's /nino redirect repeats it, as config.
+export const CREATOR_URL = 'https://www.casynino.com';

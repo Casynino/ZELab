@@ -33,8 +33,8 @@ function useScrollMemory() {
   const at = useRef(null);
   const from = useRef(null);
   useEffect(() => {
-    // The browser's own restore is off only while the app's pages are on screen: the sign-in page and
-    // /nino keep it (navigation-3b).
+    // The browser's own restore is off only while the app's pages are on screen: the sign-in page keeps
+    // it (navigation-3b).
     let was = null;
     try {
       was = window.history.scrollRestoration;

@@ -23,6 +23,18 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/nino",
+      "destination": "https://www.casynino.com",
+      "permanent": true
+    },
+    {
+      "source": "/nino/:path*",
+      "destination": "https://www.casynino.com",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

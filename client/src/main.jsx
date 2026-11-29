@@ -13,11 +13,10 @@ import { shouldReloadForChunk } from '@/lib/chunkLoader';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { installBackToClose } from '@/lib/backToClose';
 import { installScrollMemory } from '@/lib/scrollMemory';
-// The sign-in and /nino pages' own styles stay in the main stylesheet, ahead of
+// The sign-in page's own styles stay in the main stylesheet, ahead of
 // index.css, exactly where they sat before those pages became files of their
 // own — a style that arrived later would win ties it used to lose.
 import './pages/login.css';
-import './pages/nino.css';
 import './index.css';
 
 // Every deploy renames the hashed chunks. A tab left open across one will ask

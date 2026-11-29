@@ -16,7 +16,6 @@ test('signed out, every app address lands on the sign-in page', () => {
   assert.equal(pageFor('/', null), 'Login');
   assert.equal(pageFor('/finance', undefined), 'Login');
   assert.equal(pageFor('/login', null), 'Login');
-  assert.equal(pageFor('/nino', null), 'Nino', 'the public page stays itself');
 });
 
 test('old addresses resolve to the page they now open inside', () => {
@@ -45,7 +44,7 @@ test('every page name used anywhere has a file to load', () => {
   const names = new Set();
   for (const role of [null, ADMIN, STAFF, REP]) {
     for (const n of warmList(role)) names.add(n);
-    for (const p of ['/', '/login', '/nino', '/products', '/label', '/inventory', '/purchases', '/stock-requests', '/settlements',
+    for (const p of ['/', '/login', '/products', '/label', '/inventory', '/purchases', '/stock-requests', '/settlements',
       '/commissions', '/daily-reports', '/invoice-generator', '/activity', '/sales', '/customers', '/returns', '/reps', '/reps/x',
       '/reports', '/profit', '/finance', '/notifications', '/profile', '/audit', '/users', '/settings', '/zzz']) names.add(pageFor(p, role));
   }

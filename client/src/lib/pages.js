@@ -7,7 +7,6 @@ import { createChunkLoader } from './chunkLoader.js';
 // call that fetches every branch's files.
 export const CHUNKS = {
   Login: () => import('@/pages/Login'),
-  Nino: () => import('@/pages/Nino'),
   Dashboard: () => import('@/pages/Dashboard'),
   RepDashboard: () => import('@/pages/RepDashboard'),
   Products: () => import('@/pages/Products'),
@@ -81,7 +80,6 @@ const ROUTES = {
 export function pageFor(pathname, role) {
   const path = String(pathname || '/').replace(/\/+$/, '') || '/';
   if (path === '/login') return 'Login';
-  if (path === '/nino') return 'Nino';
   if (!role) return 'Login'; // every other address sends a signed-out person to sign in
   const rep = role === SALES_REP;
   if (path === '/') return rep ? 'RepDashboard' : 'Dashboard';

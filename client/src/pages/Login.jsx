@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '@/lib/reducedMotion';
 import { flushSync } from 'react-dom';
-import { useNavigate, useLocation, Navigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { CREATOR_URL } from '@/lib/brand';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -286,19 +287,21 @@ function Gate({ children, defaultOpen = false }) {
 }
 
 /**
- * Who built it — one quiet line to Nino's own page and his work.
+ * Who built it — one quiet line to Nino's work.
  *
  * Nino, 9 Nov 2026, holding up the same line on the Vegas Luxury Hotel site:
  * "down there add Developed by Nino… when someone clicks he should get a full
- * page of my projects". That page is /nino. On 10 Nov he changed the words:
- * the line reads "The Distribution Chain by Nino", not "Developed by Nino".
+ * page of my projects". On 10 Nov he changed the words: the line reads "The
+ * Distribution Chain by Nino", not "Developed by Nino". Since 30 Nov 2026 it
+ * opens his live portfolio (casynino.com) in a new tab; the old /nino page is gone.
  */
 function Credit() {
   return (
-    <Link to="/nino" className="tap-phone group inline-flex items-center gap-1 text-white/45 transition-colors hover:text-white">
+    <a href={CREATOR_URL} target="_blank" rel="noopener noreferrer"
+      className="tap-phone group inline-flex items-center gap-1 text-white/45 transition-colors hover:text-white">
       by <span className="font-semibold text-white/75 transition-colors group-hover:text-brand-500">Nino</span>
       <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-    </Link>
+    </a>
   );
 }
 
