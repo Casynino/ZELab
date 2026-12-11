@@ -1,85 +1,83 @@
 <template>
   <style>
     @font-face { font-family: "Sora"; src: url("assets/fonts/sora.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
-    #root { position: absolute; inset: 0; overflow: hidden; color: #f6efe8; font-family: "Sora", sans-serif; --peach: #f2a680; --soft: #aee2f8; }
+    #root { position: absolute; inset: 0; overflow: hidden; color: #fffaf4; font-family: "Sora", sans-serif; }
     .abs { position: absolute; }
     .scene { position: absolute; inset: 0; }
-    .shade { position: absolute; left: 0; top: 0; width: 1080px; height: 820px; background: linear-gradient(180deg, rgba(5,6,9,0.78) 0%, rgba(5,6,9,0.5) 55%, rgba(5,6,9,0) 100%); }
-    .word { font-weight: 800; font-size: 124px; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; }
-    .word em { font-style: normal; color: var(--peach); }
-    .sub { font-weight: 500; font-size: 36px; line-height: 1.25; color: rgba(246,239,232,0.82); letter-spacing: -0.01em; white-space: nowrap; }
-    .wipe { display: inline-block; }
-    .tag { font-weight: 600; font-size: 44px; letter-spacing: -0.01em; text-align: center; width: 840px; left: 120px; white-space: nowrap; }
-    .name { font-weight: 700; font-size: 40px; letter-spacing: -0.02em; text-align: center; white-space: nowrap; }
-    .size { font-weight: 500; font-size: 32px; color: var(--peach); text-align: center; white-space: nowrap; }
+    .mark { position: absolute; }
+    .mark img { display: block; width: 100%; height: auto; }
+    /* the light that runs across the mark, cut to the mark's own shape */
+    .shine { position: absolute; inset: 0; overflow: hidden;
+      -webkit-mask-image: url("assets/brand/pepa-logo-reversed.png"); mask-image: url("assets/brand/pepa-logo-reversed.png");
+      -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+    .band { position: absolute; top: -10%; left: -45%; width: 42%; height: 120%;
+      background: linear-gradient(105deg, rgba(255,214,160,0) 0%, rgba(255,206,150,0.55) 30%, rgba(255,255,255,1) 50%, rgba(255,206,150,0.55) 70%, rgba(255,214,160,0) 100%); }
+    .halo { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,214,170,0.5), rgba(255,200,150,0.16) 55%, rgba(255,200,150,0) 100%); }
+    .tag { position: absolute; left: 120px; width: 840px; text-align: center; font-weight: 600; font-size: 42px; letter-spacing: -0.01em; white-space: nowrap; text-shadow: 0 2px 18px rgba(8,16,36,0.55); }
+    .name { font-weight: 700; font-size: 38px; letter-spacing: -0.02em; text-align: center; white-space: nowrap; text-shadow: 0 2px 14px rgba(0,0,0,0.5); }
+    .size { font-weight: 500; font-size: 30px; color: #f6b58f; text-align: center; white-space: nowrap; text-shadow: 0 2px 14px rgba(0,0,0,0.5); }
   </style>
   <div id="root" data-composition-id="titles" data-width="1080" data-height="1920">
-    <!-- the cover: on screen from the first frame -->
-    <div id="cover" class="scene clip" data-start="0" data-duration="2.375" data-track-index="0">
-      <div class="shade"></div>
-      <img id="cover-logo" class="abs" src="assets/brand/pepa-logo-reversed.png" alt="Pepa" style="left: 250px; top: 230px; width: 580px" />
-      <div id="cover-tag" class="abs tag" style="top: 612px">Natural unrefined rolling papers</div>
-      <div id="cover-size" class="abs tag" style="top: 678px; font-size: 34px; font-weight: 500; color: var(--peach)" data-var-text="cover-size">Pepa Ndogo Kubwa · 77 × 44</div>
-    </div>
-
-    <!-- one word per shot, on the bar, left-set -->
-    <div id="s1" class="scene clip" data-start="2.375" data-duration="4.62" data-track-index="1">
-      <div class="shade"></div>
-      <div class="abs" style="left: 120px; top: 320px"><div id="s1-w" class="word wipe">One <em>sheet.</em></div></div>
-      <div class="abs" style="left: 124px; top: 470px"><div id="s1-s" class="sub wipe">81 × 126 × 55 mm, cut in one piece</div></div>
-    </div>
-    <div id="s2" class="scene clip" data-start="7.015" data-duration="2.3" data-track-index="1">
-      <div class="shade"></div>
-      <div class="abs" style="left: 120px; top: 320px"><div id="s2-w" class="word wipe">Full <em>colour.</em></div></div>
-      <div class="abs" style="left: 124px; top: 470px"><div id="s2-s" class="sub wipe">The Pepa artwork, wall to wall</div></div>
-    </div>
-    <div id="s3" class="scene clip" data-start="9.335" data-duration="4.6" data-track-index="1">
-      <div class="shade"></div>
-      <div class="abs" style="left: 120px; top: 320px"><div id="s3-w" class="word wipe">Folded <em>shut.</em></div></div>
-      <div class="abs" style="left: 124px; top: 470px"><div id="s3-s" class="sub wipe">Hook bottom, tuck-in lid</div></div>
+    <!-- the cover: just the mark, over Kibo, from the first frame -->
+    <div id="cover" class="scene clip" data-start="0" data-duration="3.6" data-track-index="0">
+      <div id="cover-scrim" class="abs" style="left: 0; top: 0; width: 1080px; height: 1100px; background: radial-gradient(ellipse 620px 420px at 540px 470px, rgba(10,22,48,0.4), rgba(10,22,48,0) 100%)"></div>
+      <div id="cover-halo" class="halo" style="left: 170px; top: 210px; width: 740px; height: 540px; opacity: 0.55"></div>
+      <div id="cover-mark" class="mark" style="left: 230px; top: 290px; width: 620px">
+        <img src="assets/brand/pepa-logo-reversed.png" alt="Pepa" />
+        <div class="shine"><div id="cover-band" class="band"></div></div>
+      </div>
     </div>
 
     <!-- the end card -->
-    <div id="end" class="scene clip" data-start="18.615" data-duration="5.385" data-track-index="2">
-      <div class="shade"></div>
-      <div id="end-floor" class="abs" style="left: 0; top: 1180px; width: 1080px; height: 740px; background: linear-gradient(180deg, rgba(5,6,9,0) 0%, rgba(5,6,9,0.86) 34%, rgba(5,6,9,0.94) 100%)"></div>
-      <img id="end-logo" class="abs" src="assets/brand/pepa-logo-reversed.png" alt="Pepa" style="left: 320px; top: 170px; width: 440px" />
-      <div id="end-tag" class="abs tag" style="top: 470px">Natural unrefined rolling papers</div>
-      <div id="end-n1" class="abs" style="left: 133px; top: 1350px; width: 380px">
+    <div id="end" class="scene clip" data-start="30.9" data-duration="5.1" data-track-index="2">
+      <div id="end-sky" class="abs" style="left: 0; top: 0; width: 1080px; height: 900px; background: linear-gradient(180deg, rgba(12,26,56,0.55) 0%, rgba(12,26,56,0.22) 55%, rgba(12,26,56,0) 100%)"></div>
+      <div id="end-floor" class="abs" style="left: 0; top: 1250px; width: 1080px; height: 670px; background: linear-gradient(180deg, rgba(20,14,8,0) 0%, rgba(20,14,8,0.55) 40%, rgba(20,14,8,0.75) 100%)"></div>
+      <div id="end-halo" class="halo" style="left: 230px; top: 140px; width: 620px; height: 440px; opacity: 0.5"></div>
+      <div id="end-mark" class="mark" style="left: 290px; top: 190px; width: 500px">
+        <img src="assets/brand/pepa-logo-reversed.png" alt="Pepa" />
+        <div class="shine"><div id="end-band" class="band"></div></div>
+      </div>
+      <div id="end-tag" class="tag" style="top: 520px">Natural unrefined rolling papers</div>
+      <div id="end-n1" class="abs" style="left: 90px; top: 1430px; width: 360px">
         <div class="name">Pepa Ndogo</div>
         <div class="size">70 × 36</div>
       </div>
-      <div id="end-n2" class="abs" style="left: 450px; top: 1350px; width: 440px">
+      <div id="end-n2" class="abs" style="left: 540px; top: 1430px; width: 420px">
         <div class="name">Pepa Ndogo Kubwa</div>
         <div class="size">77 × 44</div>
       </div>
-      <div id="end-foot" class="abs" style="left: 120px; top: 1540px; width: 840px; display: flex; align-items: center; justify-content: center; gap: 28px">
-        <img src="assets/brand/zelab.svg" alt="ZELab" style="height: 62px; width: auto" />
-        <div style="width: 2px; height: 46px; background: rgba(246,239,232,0.35)"></div>
-        <div style="font-weight: 600; font-size: 38px; letter-spacing: -0.01em" data-var-text="site">www.zelab.site</div>
+      <div id="end-foot" class="abs" style="left: 120px; top: 1580px; width: 840px; display: flex; align-items: center; justify-content: center; gap: 28px">
+        <img src="assets/brand/zelab.svg" alt="ZELab" style="height: 60px; width: auto" />
+        <div style="width: 2px; height: 44px; background: rgba(255,250,244,0.45)"></div>
+        <div style="font-weight: 600; font-size: 36px; letter-spacing: -0.01em; text-shadow: 0 2px 14px rgba(0,0,0,0.5)" data-var-text="site">www.zelab.site</div>
       </div>
     </div>
   </div>
   <script>
     var tl = gsap.timeline({ paused: true });
-    var EASE = "power3.out";
-    // a word is laid down left to right, like the print head; it never moves once it is down
-    function wipe(sel, at, d) { tl.fromTo(sel, { clipPath: "inset(-12% 100% -24% 0)" }, { clipPath: "inset(-12% 0% -24% 0)", duration: d || 0.42, ease: EASE }, at); }
-    function out(sel, at) { tl.to(sel, { opacity: 0, duration: 0.14, ease: "power1.in" }, at); }
 
-    // the cover holds still and leaves on the cut
-    wipe("#s1-w", 2.45); wipe("#s1-s", 2.75, 0.5); out("#s1 .abs", 6.83);
-    wipe("#s2-w", 7.06); wipe("#s2-s", 7.3, 0.5); out("#s2 .abs", 9.15);
-    wipe("#s3-w", 9.4); wipe("#s3-s", 9.7, 0.5); out("#s3 .abs", 13.7);
-    out("#s3 .shade", 13.75);
+    // the cover: the mark is whole on the first frame; a light runs across it, it glows on the beat,
+    // and on the cut it flies past the camera into the sky
+    tl.fromTo("#cover-mark", { scale: 1, transformOrigin: "50% 50%" }, { scale: 1.04, duration: 2.72, ease: "none" }, 0);
+    tl.fromTo("#cover-band", { x: 0 }, { x: 1100, duration: 1.05, ease: "power2.inOut" }, 0.3);
+    tl.fromTo("#cover-halo", { opacity: 0.55 }, { opacity: 1, duration: 0.18, ease: "power2.out", immediateRender: false }, 1.21);
+    tl.fromTo("#cover-mark img", { filter: "drop-shadow(0 0 0px rgba(255,214,170,0))" }, { filter: "drop-shadow(0 0 26px rgba(255,214,170,0.85))", duration: 0.2, ease: "power2.out", immediateRender: false }, 1.21);
+    tl.to("#cover-mark img", { filter: "drop-shadow(0 0 8px rgba(255,214,170,0.3))", duration: 0.9, ease: "power2.inOut" }, 1.41);
+    tl.to("#cover-halo", { opacity: 0.55, duration: 0.8, ease: "power2.inOut" }, 1.4);
+    tl.fromTo("#cover-band", { x: 0 }, { x: 1100, duration: 0.85, ease: "power2.inOut", immediateRender: false }, 1.85);
+    tl.to("#cover-mark", { scale: 2.6, y: -170, opacity: 0, filter: "blur(10px)", duration: 0.7, ease: "power2.in" }, 2.72);
+    tl.to("#cover-halo, #cover-scrim", { opacity: 0, duration: 0.5, ease: "power1.in" }, 2.72);
 
-    // the end card: the mark lands on the bar, then the line, the two boxes' names, the company
-    tl.fromTo("#end .shade, #end-floor", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power1.out" }, 18.615);
-    tl.fromTo("#end-logo", { clipPath: "inset(0 100% 0 0)", scale: 0.94 }, { clipPath: "inset(0 0% 0 0)", scale: 1, duration: 0.6, ease: "expo.out" }, 18.615);
-    wipe("#end-tag", 19.215, 0.5);
-    tl.fromTo("#end-n1, #end-n2", { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.18, ease: "power2.out" }, 20.355);
-    tl.fromTo("#end-foot", { opacity: 0 }, { opacity: 1, duration: 0.45, ease: "power2.out" }, 20.945);
-    tl.set({}, {}, 24);
+    // the end card: the mark lands with the hit, the light runs across it, then the line, the two boxes' names, the company
+    tl.fromTo("#end-sky, #end-floor", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.out" }, 30.9);
+    tl.fromTo("#end-mark", { opacity: 0, scale: 0.86, filter: "blur(12px)", transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, 31.195);
+    tl.fromTo("#end-halo", { opacity: 0 }, { opacity: 0.5, duration: 0.6, ease: "power1.out" }, 31.195);
+    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut" }, 31.8);
+    tl.fromTo("#end-tag", { clipPath: "inset(-20% 100% -30% 0)" }, { clipPath: "inset(-20% 0% -30% 0)", duration: 0.5, ease: "power3.out" }, 31.775);
+    tl.fromTo("#end-n1, #end-n2", { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.18, ease: "power2.out" }, 32.355);
+    tl.fromTo("#end-foot", { opacity: 0 }, { opacity: 1, duration: 0.45, ease: "power2.out" }, 32.935);
+    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut", immediateRender: false }, 34.1);
+    tl.set({}, {}, 36);
 
     window.__timelines = window.__timelines || {};
     window.__timelines["titles"] = tl;

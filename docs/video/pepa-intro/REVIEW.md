@@ -1,17 +1,19 @@
-# Review — Pepa box intro
+# Review — v2 (11 Dec 2026)
 
-Checked with `hyperframes check` (0 errors) and snapshots at 0, 3.6, 6.6, 8.0, 10.9, 11.4, 12.4, 13.2, 14.3, 15.3, 16.2, 17.7, 19.6, 20.2, 21.2, 23.5 s.
+Checked with `hyperframes check` (ok, 0 errors) and snapshots of every shot, then frames from the delivered MP4.
 
-Fixed after the first look:
-- The box looked washed out (cream instead of the printed peach): turned off the tone curve, softened the lights.
-- The floor ended in a hard black line: added a dark back wall with a low haze.
-- Reflections too strong and smeared: halved and sharpened.
-- Callout labels slid with the box and fell off the frame: labels now stay put; only the leader line follows the box.
-- End card crowded (the 70×36 box covered the tagline): boxes set further back, smaller logo, names and ZELab line moved up.
-- The open lid rose behind the "Hook bottom" line: camera lowered during the fold.
-- Words moved inside the 90% safe box.
+Fixed while reviewing
+- Brown band at the horizon: fog colour was linear; r147 mixes fog after the output encoding → display hex.
+- Kibo looked like a pleated dome: radial ridges and stripe snow removed; ridged noise gullies; snow per pixel.
+- Cloud showed contour bands: 22 softer shells. The cloud belt hid the summit from the ground: ring moved to the
+  forest flanks (5–12.5 km from the summit).
+- The box shots were looking at Mawenzi: landing moved to 4 km west so Kibo stands straight behind the box.
+- Sheet edge-on in the fall: gentler tumble, wider camera. Camera lost the box in the drop: it now follows it.
+- Camera sat inside giant grass: a clearing round the rock. The rock read as concrete: a smaller lit boulder.
+- End: the second box's light was past the box camera's far plane (far now 1.2 km); low hero angle so Kibo rises
+  between the line and the boxes; the plane's path computed from the end camera so it crosses the frame.
+- QR: outline + scan line only, label inside the frame (v1's fill covered the code and the label was cut).
 
-Left as is:
-- Safe-zone notes for TikTok / Reels / Shorts: the product names and the ZELab line sit where those apps put their caption and buttons. Fine for WhatsApp; if it goes to TikTok, the bottom line may be partly covered.
-- Lint notes about file size (one 3D scene file) — not a fault.
-- The sound was measured, not heard.
+Accepted
+- Names and site sit below the TikTok/Reels/Shorts bottom UI zones (as in v1); fine for WhatsApp and feeds.
+- Sound is measured (−14.1 LUFS, −1.5 dBFS peak, per-second RMS shape), not listened to.

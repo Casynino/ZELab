@@ -1,0 +1,11 @@
+Model Information:
+* title:	Boeing 747-8F Blank
+* source:	https://sketchfab.com/3d-models/boeing-747-8f-blank-a52a9b0535fc4c31bcbf8319d829b54a
+* author:	North Tower Ink. (https://sketchfab.com/North.Tower)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Boeing 747-8F Blank" (https://sketchfab.com/3d-models/boeing-747-8f-blank-a52a9b0535fc4c31bcbf8319d829b54a) by North Tower Ink. (https://sketchfab.com/North.Tower) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

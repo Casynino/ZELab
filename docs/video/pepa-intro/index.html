@@ -3,139 +3,360 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=1080, height=1920" />
-    <title>Pepa: the box comes together</title>
+    <title>Pepa: delivered to Kilimanjaro</title>
     <!--
-      Pepa product intro (ZELab), 24 s, 1080 x 1920, 30 fps. One 3D world driven by one paused GSAP timeline on the
-      music's beats. The real Pepa Ndogo Kubwa 77 x 44 carton, built from the factory print file (15 Nov 2026):
-      every printed panel is the die-line's own artwork, cut at its folds (docs/mockups/extract.py + prep.py), never
-      redrawn. The story: the finished box (the cover) -> a laser cuts the flat die -> the print head lays the artwork
-      -> the walls fold round, the hook bottom and dust flaps close, the lid shuts and tucks -> it lands and turns to
-      show what it holds and the code that opens zelab.site/p2 -> the end card with its 70 x 36 sister box.
-      Units: 1 unit = 1 cm. Die coordinates: origin at the first wall's bottom-left corner, x right, y up.
-      Words live in compositions/titles.html; this file draws the world, the cut lines and the callouts.
+      Pepa product intro (ZELab), 36 s, 1080 x 1920, 30 fps. Two 3D worlds drawn into one canvas each frame:
+        - the world (1 unit = 10 m): Kilimanjaro (Kibo and Mawenzi), the savanna, a sea of cloud, the sky at golden hour
+          and a Pepa-painted 747 freighter ("Boeing 747-8F Blank" by North Tower Ink., Sketchfab, CC BY 4.0 — the same
+          model as Target Express's holiday film);
+        - the box (1 unit = 1 cm): the real Pepa Ndogo Kubwa 77 x 44 carton from the factory print file, a rock, grass and
+          acacias where it lands. While the box is on screen the world camera copies the box camera's direction, so the
+          mountain stands behind the box.
+      The story: the Pepa logo over Kibo -> the plane overtakes, flies past the summit -> on the music's hit a parcel of
+      light drops from its door -> the blank sheet falls, comes out of the cloud printed, folds itself in the air -> lands
+      on a rock under Kilimanjaro -> what it holds, and its code -> the plane brings the 70 x 36 box -> the end card.
+      Words live in compositions/titles.html; this file draws the worlds and the callouts.
     -->
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Reflector.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
     <style>
       @font-face { font-family: "Sora"; src: url("assets/fonts/sora.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
-      @font-face { font-family: "Geist Mono"; src: url("assets/fonts/geist-mono-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
       * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #07090d; }
-      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #07090d; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #2a4f86; }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #2a4f86; }
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-width="1080" data-height="1920" data-start="0" data-duration="24">
+    <div id="root" data-composition-id="main" data-width="1080" data-height="1920" data-start="0" data-duration="36">
       <canvas id="gl" width="1080" height="1920" style="position: absolute; left: 0; top: 0; width: 1080px; height: 1920px"></canvas>
       <canvas id="ov" width="1080" height="1920" style="position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; z-index: 2"></canvas>
-      <div id="driver" class="clip" data-start="0" data-duration="24" data-track-index="0" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none"></div>
-      <div id="titles" class="clip" data-composition-id="titles" data-composition-src="compositions/titles.html" data-start="0" data-duration="24" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920" style="position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; z-index: 5"></div>
-      <audio id="music" class="clip" src="assets/audio/pepa-mix.wav" data-start="0" data-duration="24" data-track-index="2" data-volume="1"></audio>
+      <div id="driver" class="clip" data-start="0" data-duration="36" data-track-index="0" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none"></div>
+      <div id="titles" class="clip" data-composition-id="titles" data-composition-src="compositions/titles.html" data-start="0" data-duration="36" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920" style="position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; z-index: 5"></div>
+      <audio id="music" class="clip" src="assets/audio/pepa-mix.wav" data-start="0" data-duration="36" data-track-index="2" data-volume="1"></audio>
     </div>
     <script>
       (function () {
-        var W = 1080, H = 1920, PI = Math.PI, DEG = PI / 180, END = 24;
-        // the music's beats in film time: ZELab's bed entered at 28.88 s, so its big hit lands on the first frame
-        var BT = [0.055, 0.635, 1.215, 1.795, 2.375, 2.945, 3.535, 4.115, 4.695, 5.275, 5.855, 6.435, 7.015, 7.595, 8.175, 8.755, 9.335, 9.915, 10.495, 11.075, 11.655, 12.235, 12.815, 13.395, 13.975, 14.565, 15.135, 15.715, 16.295, 16.875, 17.455, 18.035, 18.615, 19.215, 19.775, 20.355, 20.945, 21.545, 22.105, 22.685, 23.265];
+        var W = 1080, H = 1920, PI = Math.PI, DEG = PI / 180, END = 36;
+        // ── the music's beats in film time: ZELab's bed entered at 19.2 s, so its big hit (28.9 s) lands at 9.735 ─────────
+        var OLD = [0.055, 0.635, 1.215, 1.795, 2.375, 2.945, 3.535, 4.115, 4.695, 5.275, 5.855, 6.435, 7.015, 7.595, 8.175, 8.755, 9.335, 9.915, 10.495, 11.075, 11.655, 12.235, 12.815, 13.395, 13.975, 14.565, 15.135, 15.715, 16.295, 16.875, 17.455, 18.035, 18.615, 19.215, 19.775, 20.355, 20.945, 21.545, 22.105, 22.685, 23.265];
+        var BT = [];
+        for (var k = 16; k >= 1; k--) BT.push(9.735 - 0.5803 * k);
+        OLD.forEach(function (v) { BT.push(v + 9.68); });
+        for (var k2 = 1; k2 <= 6; k2++) BT.push(BT[BT.length - 1] + 0.58);
         function b(i) { return BT[i]; }
+        // the shots, on the bars
+        var T_B = b(4), T_C = b(8), T_D = b(12), T_HIT = b(16), T_E = b(17), T_F = b(20), T_LAND = b(32), T_H = b(48);
+
+        function rng(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
         var clamp = function (x, a, c) { return Math.max(a, Math.min(c, x)); };
         var smooth = function (a, c, x) { var t = clamp((x - a) / (c - a), 0, 1); return t * t * (3 - 2 * t); };
+        var lerp = function (a, c, f) { return a + (c - a) * f; };
+        var pr = function (t, a, c) { return clamp((t - a) / (c - a), 0, 1); };
+        var e3 = function (p) { p = clamp(p, 0, 1); return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; };
         function C(h) { return new THREE.Color(h).convertSRGBToLinear(); }
+        var UP = new THREE.Vector3(0, 1, 0);
 
         // ── the carton, measured off the die (cm) ────────────────────────────────────────────────────────────────────
         var WL = 12.598, WS = 8.103, HH = 5.444, LID = 12.603, FL = 3.988;
         var X1 = WL, X2 = WL + WS, X3 = 2 * WL + WS, X4 = 2 * (WL + WS);
         var NOTCH_R = 1.29, NOTCH_D = 1.175;
-        // flap outlines, each in its own hinge's frame
         var DUST_A = [[0, 0], [WL, 0], [WL - 0.068, 0.58], [WL - 0.538, 1.5], [0.05, 1.5], [0, 1.45]];
         var DUST_B = [[0, 0], [WL, 0], [WL, 1.45], [WL - 0.05, 1.5], [0.538, 1.5], [0.068, 0.58]];
         var TAB = [[0, 0], [0, HH], [-1.52, HH - 0.37], [-1.52, 0.45]];
         var BOT_L = [[0.075, 0], [12.575, 0], [12.5, -0.475], [8.55, -4.025], [6.3, -4.025], [5.5, -5.15], [0.125, -5.15]];
         var BOT_S = [[0.05, 0], [8.1, 0], [8.025, -0.175], [4.1, -3.975], [0.35, -3.975]];
+        var DIE_C = [19.94, 8.44];
 
-        // ── renderer, scene, camera ──────────────────────────────────────────────────────────────────────────────────
+        // ── renderer, the two scenes, the two cameras ────────────────────────────────────────────────────────────────
         var renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("gl"), antialias: true, preserveDrawingBuffer: true });
         renderer.setSize(W, H, false); renderer.setPixelRatio(1);
-        renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.NoToneMapping;
-        var scene = new THREE.Scene(); scene.background = new THREE.Color(0x07090c);
-        var camera = new THREE.PerspectiveCamera(30, W / H, 0.5, 3000); scene.add(camera);
+        renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false;
+        renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        var WSC = new THREE.Scene(), BSC = new THREE.Scene();
+        var camW = new THREE.PerspectiveCamera(48, W / H, 0.08, 45000); WSC.add(camW);
+        var camB = new THREE.PerspectiveCamera(48, W / H, 2, 120000); BSC.add(camB);
+        // late afternoon: the sun low in the west-south-west, so the camera looking north has it on the left
+        var SUN = new THREE.Vector3(-0.74, 0.4, 0.54).normalize();
+        var HAZE = 0xdcc6ae;
+        WSC.fog = new THREE.FogExp2(new THREE.Color(HAZE), 0.00026);
 
-        // a dark studio with three soft strips: the box's highlights come from these as it turns
-        (function () {
-          var c = document.createElement("canvas"); c.width = 1024; c.height = 512; var x = c.getContext("2d");
-          var g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, "#15181e"); g.addColorStop(0.5, "#0a0c10"); g.addColorStop(1, "#040506");
-          x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
-          x.filter = "blur(14px)";
-          x.fillStyle = "rgba(255,250,244,0.95)"; x.fillRect(420, 18, 220, 70);
-          x.fillStyle = "rgba(255,226,204,0.75)"; x.fillRect(150, 130, 46, 210);
-          x.fillStyle = "rgba(190,232,255,0.7)"; x.fillRect(820, 140, 40, 190);
-          x.filter = "none";
+        var NOISE = "float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }" +
+          "float n3(vec3 x){ vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);" +
+          " return mix(mix(mix(h3(i), h3(i + vec3(1.0,0.0,0.0)), f.x), mix(h3(i + vec3(0.0,1.0,0.0)), h3(i + vec3(1.0,1.0,0.0)), f.x), f.y)," +
+          " mix(mix(h3(i + vec3(0.0,0.0,1.0)), h3(i + vec3(1.0,0.0,1.0)), f.x), mix(h3(i + vec3(0.0,1.0,1.0)), h3(i + vec3(1.0,1.0,1.0)), f.x), f.y), f.z); }" +
+          "float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a * n3(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }";
+
+        // the sky's light, for reflections in both worlds
+        function pmrem(draw) {
+          var c = document.createElement("canvas"); c.width = 1024; c.height = 512; draw(c.getContext("2d"));
           var t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
-          var pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose();
-        })();
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2420, 0.3));
-        var key = new THREE.DirectionalLight(0xfff4ea, 0.85); key.position.set(-30, 55, 45); scene.add(key);
-        var fill = new THREE.DirectionalLight(0xffffff, 0.25); fill.position.set(40, 20, 50); scene.add(fill);
-        var rim = new THREE.DirectionalLight(0x9fdcff, 0.55); rim.position.set(45, 30, -55); scene.add(rim);
-
-        // the bay's far wall: a dark cylinder with a low haze, so the floor meets it with no seam
-        var HAZE = 0x14171d;
-        (function () {
-          var c = document.createElement("canvas"); c.width = 4; c.height = 512; var x = c.getContext("2d");
-          var g = x.createLinearGradient(0, 512, 0, 0); g.addColorStop(0, "#14171d"); g.addColorStop(0.08, "#101318"); g.addColorStop(0.35, "#0a0c10"); g.addColorStop(1, "#07090c");
-          x.fillStyle = g; x.fillRect(0, 0, 4, 512);
-          var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
-          var m = new THREE.Mesh(new THREE.CylinderGeometry(300, 300, 420, 64, 1, true), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, toneMapped: false, depthWrite: false }));
-          m.position.y = 200; m.renderOrder = -1; scene.add(m);
-        })();
-
-        // the fabrication floor: a dark mirror with a faint measuring grid
-        var floorU = { uGrid: { value: 1 } };
-        var floor = new THREE.Reflector(new THREE.PlaneGeometry(700, 700), {
-          textureWidth: 540, textureHeight: 960, clipBias: 0.003, color: 0xffffff,
-          shader: {
-            uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uGrid: { value: 1 }, uFar: { value: new THREE.Vector3() } },
-            vertexShader: "uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv = textureMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-            fragmentShader: [
-              "uniform vec3 color; uniform sampler2D tDiffuse; uniform float uGrid; uniform vec3 uFar; varying vec4 vUv; varying vec3 vW;",
-              "float gl1(vec2 p, float s, float w){ vec2 q = p / s; vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q); return 1.0 - min(min(g.x, g.y) / w, 1.0); }",
-              "void main(){",
-              "  vec2 uv = vUv.xy / vUv.w; vec3 r = vec3(0.0);",
-              "  for (int i = 0; i < 5; i++) { float k = float(i) - 2.0; r += texture2D(tDiffuse, uv + vec2(k * 0.0005, k * 0.0016)).rgb; } r /= 5.0;",
-              "  float d = length(vW.xz); float near = exp(-d * 0.02);",
-              "  vec3 c = vec3(0.006, 0.007, 0.009) + r * (0.07 + 0.17 * near);",
-              "  float g = gl1(vW.xz, 2.0, 1.0) * 0.35 + gl1(vW.xz, 10.0, 1.3) * 0.75;",
-              "  c += vec3(0.16, 0.48, 0.66) * g * uGrid * 0.05 * smoothstep(110.0, 8.0, d);",
-              "  c = mix(c, uFar, smoothstep(50.0, 290.0, d));",
-              "  gl_FragColor = vec4(pow(max(c, 0.0), vec3(0.4545)), 1.0);",
-              "}",
-            ].join("\n"),
-          },
+          var pm = new THREE.PMREMGenerator(renderer); var e = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); return e;
+        }
+        var envSky = pmrem(function (x) {
+          var g = x.createLinearGradient(0, 0, 0, 512);
+          g.addColorStop(0, "#3a63a8"); g.addColorStop(0.34, "#8db4da"); g.addColorStop(0.48, "#efd3b2"); g.addColorStop(0.52, "#b9996e"); g.addColorStop(1, "#6e5a44");
+          x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+          var rg = x.createRadialGradient(930, 220, 0, 930, 220, 120); rg.addColorStop(0, "rgba(255,246,226,1)"); rg.addColorStop(0.25, "rgba(255,214,160,0.7)"); rg.addColorStop(1, "rgba(255,200,150,0)");
+          x.fillStyle = rg; x.fillRect(780, 80, 300, 300);
         });
-        floor.material.uniforms.uGrid = floorU.uGrid;
-        floor.material.uniforms.uFar.value.set(Math.pow(0x14 / 255, 2.2), Math.pow(0x17 / 255, 2.2), Math.pow(0x1d / 255, 2.2));
-        floor.rotation.x = -PI / 2; floor.position.y = -0.01; scene.add(floor);
+        WSC.environment = envSky; BSC.environment = envSky;
 
-        // ── the print: every box material appears only where the print head has passed ──────────────────────────────
-        var U = { uPrintX: { value: 1e4 }, uHead: { value: 0 }, uHeadCol: { value: C(0x6fdcff) } };
-        var U2 = { uPrintX: { value: 1e4 }, uHead: { value: 0 }, uHeadCol: { value: C(0x6fdcff) } }; // the 70 x 36 box, printed upward
-        function printable(m, u, axis) {
+        // ── the sky dome (display colours) ───────────────────────────────────────────────────────────────────────────
+        var dome = new THREE.Mesh(new THREE.SphereGeometry(20000, 64, 32), new THREE.ShaderMaterial({
+          side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: { uSun: { value: SUN } },
+          vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+          fragmentShader: "uniform vec3 uSun; varying vec3 vP;" + NOISE +
+            " void main(){ vec3 d = normalize(vP); float h = d.y; float sd = max(dot(d, uSun), 0.0);" +
+            " vec3 hor = mix(vec3(0.863, 0.776, 0.682), vec3(1.0, 0.80, 0.56), pow(sd, 3.0));" +
+            " vec3 c = mix(hor, vec3(0.56, 0.71, 0.86), smoothstep(0.0, 0.2, h));" +
+            " c = mix(c, vec3(0.17, 0.33, 0.62), smoothstep(0.16, 0.85, h));" +
+            " if (h > 0.02) { vec2 uv = d.xz / (h + 0.25) * 1.6; float n = fbm(vec3(uv, 2.0)); float ci = smoothstep(0.58, 0.84, n) * smoothstep(0.02, 0.2, h);" +
+            "  c = mix(c, mix(vec3(1.0, 0.94, 0.88), vec3(1.0, 0.80, 0.60), pow(sd, 2.0)), ci * 0.42); }" +
+            " c += vec3(1.0, 0.70, 0.40) * (pow(sd, 6.0) * 0.30 + pow(sd, 60.0) * 0.55);" +
+            " c = mix(c, vec3(1.0, 0.98, 0.93), smoothstep(0.99955, 0.99985, sd));" +
+            " if (h < 0.0) c = mix(hor, vec3(0.80, 0.70, 0.58), smoothstep(0.0, 0.1, -h));" +
+            " gl_FragColor = vec4(c, 1.0); }",
+        }));
+        dome.renderOrder = -100; dome.frustumCulled = false; WSC.add(dome);
+        WSC.add(new THREE.HemisphereLight(0xb4cdea, 0x8c7050, 0.62));
+        var sunW = new THREE.DirectionalLight(0xffd7ae, 1.15); sunW.position.copy(SUN).multiplyScalar(1000); WSC.add(sunW);
+
+        // ── Kilimanjaro: Kibo at the origin, Mawenzi 10 km east; the plains at y = 0 ────────────────────────────────────
+        function hash2(x, y) { var s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+        function vn(x, y) {
+          var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+          var a = hash2(ix, iy), c = hash2(ix + 1, iy), d = hash2(ix, iy + 1), e = hash2(ix + 1, iy + 1);
+          return a + (c - a) * fx + (d - a) * fy + (a - c - d + e) * fx * fy;
+        }
+        function fbm2(x, y, o) { var s = 0, a = 0.5; for (var i = 0; i < (o || 5); i++) { s += a * vn(x, y); x = x * 2.03 + 1.7; y = y * 2.03 + 9.2; a *= 0.5; } return s; }
+        var LX = -400, LZ = 1960; // where the box lands: 20 km south-south-west of the summit, so Kibo stands straight behind it
+        function rawH(x, z) {
+          var r = Math.hypot(x, z);
+          var core = 500 * Math.exp(-Math.pow(Math.max(r - 230, 0) / 820, 1.3));
+          if (r < 230) core = 500 - 20 * (1 - smooth(90, 225, r));
+          var mx = x - 1050, mz = z + 80, mr = Math.hypot(mx, mz);
+          var maw = 420 * Math.exp(-Math.pow(mr / 300, 1.5)) * (0.75 + 0.5 * fbm2(x * 0.012, z * 0.012, 4));
+          var h = Math.max(core, maw);
+          var g = fbm2(x * 0.004 + 3, z * 0.004 + 7, 5) - 0.5;
+          var rg = 1 - Math.abs(2 * fbm2(x * 0.009 + 5, z * 0.009 + 1, 4) - 1);
+          h += (g * 40 + (rg - 0.6) * 22) * smooth(8, 140, h) * (1 - 0.75 * smooth(440, 495, h));
+          h += (fbm2(x * 0.02, z * 0.02, 3) - 0.5) * 6 * (1 - smooth(20, 80, h));
+          return h;
+        }
+        var HL = rawH(LX, LZ);
+        function kH(x, z) { return lerp(HL, rawH(x, z), smooth(70, 200, Math.hypot(x - LX, z - LZ))); }
+        var LW = new THREE.Vector3(LX, HL, LZ);
+
+        var COL = { sav: C(0xb89a5e), sav2: C(0x9c8e55), forest: C(0x3a4523), heath: C(0x6d6246), alp: C(0x8b8073), scree: C(0xa39b91), snow: C(0xf5f7fa) };
+        var terrain;
+        (function () {
+          var NR = 240, NS = 400, RMAX = 7600, P = [0, kH(0, 0), 0], I = [];
+          for (var i = 1; i <= NR; i++) {
+            var r = RMAX * Math.pow(i / NR, 1.9);
+            for (var j = 0; j < NS; j++) { var a = (j / NS) * 2 * PI, x = r * Math.cos(a), z = r * Math.sin(a); P.push(x, kH(x, z), z); }
+          }
+          for (var j2 = 0; j2 < NS; j2++) I.push(0, 1 + ((j2 + 1) % NS), 1 + j2);
+          for (var i2 = 1; i2 < NR; i2++) for (var j3 = 0; j3 < NS; j3++) {
+            var a0 = 1 + (i2 - 1) * NS + j3, a1 = 1 + (i2 - 1) * NS + ((j3 + 1) % NS), b0 = a0 + NS, b1 = a1 + NS;
+            I.push(a0, a1, b1, a0, b1, b0);
+          }
+          var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+          var nrm = g.attributes.normal, cols = new Float32Array(P.length), c = new THREE.Color();
+          for (var v = 0; v < P.length / 3; v++) {
+            var x = P[v * 3], h = P[v * 3 + 1], z = P[v * 3 + 2], ny = nrm.getY(v);
+            var n = fbm2(x * 0.01, z * 0.01, 3), n2 = fbm2(x * 0.05 + 11, z * 0.05 + 3, 3);
+            c.copy(COL.sav).lerp(COL.sav2, n);
+            c.lerp(COL.forest, smooth(35, 70, h + (n2 - 0.5) * 30) * (1 - smooth(150, 200, h + (n - 0.5) * 40)));
+            c.lerp(COL.heath, smooth(150, 210, h + (n2 - 0.5) * 30));
+            c.lerp(COL.alp, smooth(270, 330, h + (n - 0.5) * 40));
+            c.lerp(COL.scree, smooth(400, 450, h));
+            cols[v * 3] = c.r; cols[v * 3 + 1] = c.g; cols[v * 3 + 2] = c.b;
+          }
+          g.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+          var m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0, envMapIntensity: 0 });
           m.onBeforeCompile = function (sh) {
-            sh.uniforms.uPrintX = u.uPrintX; sh.uniforms.uHead = u.uHead; sh.uniforms.uHeadCol = u.uHeadCol;
-            sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;")
-              .replace("#include <project_vertex>", "#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-            sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP; uniform float uPrintX; uniform float uHead; uniform vec3 uHeadCol;")
-              .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nfloat pc = vWP." + axis + "; if (pc > uPrintX) discard;")
-              .replace("#include <dithering_fragment>", "#include <dithering_fragment>\nfloat hd = uPrintX - pc; gl_FragColor.rgb += uHeadCol * uHead * (exp(-hd * hd * 5.0) * 0.9 + exp(-hd * 0.8) * 0.10);");
+            sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp; varying vec3 vWn;").replace("#include <project_vertex>", "#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = objectNormal;");
+            sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp; varying vec3 vWn;" + NOISE)
+              .replace("#include <color_fragment>", ["#include <color_fragment>",
+                "{ float a = fbm(vec3(vWp.xz * 0.045, 1.0)); float bu = smoothstep(0.75, 0.82, n3(vec3(vWp.xz * 2.2, 4.0))) * (1.0 - smoothstep(60.0, 160.0, vWp.y));",
+                "  diffuseColor.rgb *= (0.85 + 0.3 * a) * (1.0 - 0.22 * bu);",
+                "  vec3 nw = normalize(vWn); float m1 = fbm(vec3(vWp.xz * 0.06, 3.0)), m2 = n3(vec3(vWp.xz * 0.35, 5.0));",
+                "  float sl = 440.0 + (m1 - 0.5) * 70.0 + (m2 - 0.5) * 6.0 - (vWp.z > 0.0 ? 15.0 : 0.0);",
+                "  float sn = smoothstep(sl, sl + 4.0, vWp.y) * smoothstep(0.3, 0.55, nw.y + (m2 - 0.5) * 0.1);",
+                "  float st = smoothstep(0.6, 0.66, fbm(vec3(vWp.xz * 0.05, 7.0))) * smoothstep(375.0, 430.0, vWp.y + (m2 - 0.5) * 20.0) * smoothstep(0.4, 0.7, nw.y);",
+                "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.92, 0.95), max(sn, st * 0.95)); }"].join("\n"));
           };
-          m.customProgramCacheKey = function () { return "print-" + axis + (u === U ? "a" : "b"); };
+          terrain = new THREE.Mesh(g, m); WSC.add(terrain);
+          var plain = new THREE.Mesh(new THREE.CircleGeometry(40000, 96), new THREE.MeshStandardMaterial({ color: COL.sav, roughness: 1, envMapIntensity: 0 }));
+          plain.geometry.rotateX(-PI / 2); plain.position.y = -2; WSC.add(plain);
+        })();
+
+        // acacias on the plain, kept off the line from the landing to the summit
+        (function () {
+          var N = 900, R = rng(7), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
+          var trunkG = new THREE.CylinderGeometry(0.018, 0.03, 0.42, 5); trunkG.translate(0, 0.21, 0);
+          var crownG = new THREE.SphereGeometry(0.36, 9, 6); crownG.scale(1, 0.26, 1); crownG.translate(0, 0.48, 0);
+          var trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: C(0x3b2c22), roughness: 1, envMapIntensity: 0 }), N);
+          var crowns = new THREE.InstancedMesh(crownG, new THREE.MeshStandardMaterial({ color: C(0x4a5a2a), roughness: 1, envMapIntensity: 0 }), N);
+          var n = 0;
+          for (var i = 0; n < N && i < 20000; i++) {
+            var a = R() * 2 * PI, d = 4 + Math.pow(R(), 0.7) * 1100, x = LX + Math.cos(a) * d, z = LZ + Math.sin(a) * d;
+            var inView = Math.abs(x - LX) < 50 + (LZ - z) * 0.15 && z < LZ + 2 && z > LZ - 300;
+            var hh = kH(x, z); if (hh > 70 || inView) continue;
+            var s = 0.7 + R() * 0.8; ps.set(x, hh - 0.02, z); q.setFromAxisAngle(UP, R() * 6.28); sc.set(s * (0.8 + R() * 0.5), s, s * (0.8 + R() * 0.5));
+            m4.compose(ps, q, sc); trunks.setMatrixAt(n, m4); crowns.setMatrixAt(n, m4); n++;
+          }
+          trunks.count = crowns.count = n; WSC.add(trunks); WSC.add(crowns);
+        })();
+
+        // ── a sea of cloud: stacked shells of one noise; below the cloud it keeps to a belt round the mountain ──────────
+        var CLN = 22, clouds = [];
+        var CLU = { uCov: { value: 0.64 }, uSun: { value: SUN }, uSc: { value: 0.0026 }, uRing: { value: 0 }, uHaze: { value: new THREE.Vector3(0.863, 0.776, 0.682) } };
+        var clGeo = new THREE.PlaneGeometry(9000, 9000, 1, 1); clGeo.rotateX(-PI / 2);
+        for (var ci = 0; ci < CLN; ci++) {
+          var cmat = new THREE.ShaderMaterial({
+            transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+            uniforms: Object.assign({ uH: { value: ci / (CLN - 1) } }, CLU),
+            vertexShader: "varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+            fragmentShader: "uniform float uH; uniform float uCov; uniform vec3 uSun; uniform float uSc; uniform float uRing; uniform vec3 uHaze; varying vec3 vW;" + NOISE +
+              " void main(){ vec2 p = vW.xz * uSc; float n = fbm(vec3(p, uH * 0.6));" +
+              " float rr = length(vW.xz); float ring = smoothstep(500.0, 760.0, rr) * (1.0 - smoothstep(1000.0, 1250.0, rr));" +
+              " float cov = uCov * mix(1.0, 0.25 + 0.85 * ring, uRing);" +
+              " float dens = n - (1.0 - cov) - abs(uH - 0.45) * 0.42; float a = smoothstep(0.0, 0.32, dens); if (a < 0.004) discard;" +
+              " vec3 v = normalize(vW - cameraPosition); float below = step(vW.y, cameraPosition.y);" +
+              " vec3 c = mix(vec3(0.60, 0.64, 0.73), vec3(1.0, 0.965, 0.93), clamp(uH * 0.95 + smoothstep(0.0, 0.3, dens) * 0.35, 0.0, 1.0));" +
+              " c = mix(c * 0.84, c, below);" +
+              " c += vec3(1.0, 0.75, 0.48) * pow(max(dot(v, uSun), 0.0), 6.0) * 0.4;" +
+              " float dist = length(vW - cameraPosition); c = mix(c, uHaze, smoothstep(700.0, 4200.0, dist));" +
+              " a *= 0.28 * (1.0 - smoothstep(2600.0, 4300.0, length(vW.xz - cameraPosition.xz))); gl_FragColor = vec4(c, a); }",
+          });
+          var cmesh = new THREE.Mesh(clGeo, cmat); cmesh.frustumCulled = false; cmesh.position.y = 178 + ci * 3.3; WSC.add(cmesh); clouds.push(cmesh);
+        }
+
+        // ── shared glows ─────────────────────────────────────────────────────────────────────────────────────────────
+        function glowTex(inner, outer) {
+          var c = document.createElement("canvas"); c.width = c.height = 128; var x = c.getContext("2d");
+          var g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, inner); g.addColorStop(0.18, inner); g.addColorStop(0.42, "rgba(255,255,255,0.22)"); g.addColorStop(1, outer);
+          x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+        }
+        var dotTex = glowTex("rgba(255,255,255,1)", "rgba(255,255,255,0)");
+        var puffTex = (function () {
+          var c = document.createElement("canvas"); c.width = c.height = 128; var x = c.getContext("2d"), r = rng(3);
+          for (var i = 0; i < 26; i++) { var px = 64 + (r() - 0.5) * 50, py = 64 + (r() - 0.5) * 50, rr = 18 + r() * 30, g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, "rgba(255,255,255,0.32)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+          return new THREE.CanvasTexture(c);
+        })();
+        function sprite(color, size, opacity, scene) {
+          var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: color, transparent: true, opacity: opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+          s.scale.setScalar(size); if (scene) scene.add(s); return s;
+        }
+
+        // ── the plane: model space is inches, x across, y nose to tail, z up; the group is in world units, nose +z ──────
+        var PK = 0.00254, PX0 = 1307.5, PZ0 = 220, PY0 = 1500;
+        var plane = new THREE.Group(); plane.rotation.order = "YXZ"; plane.visible = false; WSC.add(plane);
+        var PL = [];
+        var LIV = { uDecal: { value: null }, uBelly: { value: C(0xe39a72) }, uInk: { value: C(0x241f1b) }, uWhite: { value: C(0xf5f3ef) }, uDoor: { value: 0 } };
+        function fuselageMat() {
+          var m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25, side: THREE.DoubleSide, envMapIntensity: 1.0 });
+          m.onBeforeCompile = function (sh) {
+            Object.keys(LIV).forEach(function (k) { sh.uniforms[k] = LIV[k]; });
+            sh.vertexShader = "varying vec3 vMP; varying vec3 vMN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vMP = position; vMN = normal;");
+            sh.fragmentShader = "varying vec3 vMP; varying vec3 vMN; uniform sampler2D uDecal; uniform vec3 uBelly; uniform vec3 uInk; uniform vec3 uWhite; uniform float uDoor;\n" +
+              sh.fragmentShader.replace("#include <color_fragment>", [
+                "#include <color_fragment>",
+                "vec3 gEm = vec3(0.0);",
+                "{ float y = vMP.y; float z = vMP.z; float sx = vMP.x - 1307.5;",
+                "  float zl = 150.0 + smoothstep(2150.0, 2800.0, y) * 240.0;",
+                "  vec3 col = uWhite;",
+                "  if (z < zl) col = uBelly; else if (z < zl + 8.0) col = uInk;",
+                "  bool fin = y > 2380.0 && z > 340.0;",
+                "  if (fin) col = uInk;",
+                "  float sf = smoothstep(0.2, 0.5, abs(normalize(vMN).x));",
+                "  vec2 duv = sx >= 0.0 ? vec2(y / 3044.0, 0.5 + 0.5 * z / 800.0) : vec2(1.0 - y / 3044.0, 0.5 * z / 800.0);",
+                "  vec4 dc = texture2D(uDecal, duv); dc.rgb = pow(dc.rgb, vec3(2.2));",
+                "  col = mix(col, dc.rgb, dc.a * sf);",
+                "  if (uDoor > 0.001 && sx < 0.0 && y > 648.0 && y < 752.0 && z > 112.0 && z < 178.0) {",
+                "    float ed = min(min(y - 648.0, 752.0 - y), min(z - 112.0, 178.0 - z));",
+                "    col = mix(col, vec3(0.02), uDoor); gEm += vec3(0.55, 0.9, 1.0) * uDoor * (0.35 + 1.4 * smoothstep(0.0, 14.0, ed)); }",
+                "  diffuseColor.rgb = col; }",
+              ].join("\n"))
+              .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += gEm;");
+          };
           return m;
         }
-        var backMat = printable(new THREE.MeshStandardMaterial({ color: C(0xcfc6bb), roughness: 0.9, side: THREE.BackSide, envMapIntensity: 0.2 }), U, "x");
-        var boardMat = printable(new THREE.MeshStandardMaterial({ color: C(0xe2d9ce), roughness: 0.85, envMapIntensity: 0.2 }), U, "x");
-        function artMat(t, u, axis) { return printable(new THREE.MeshStandardMaterial({ map: t, roughness: 0.38, metalness: 0, envMapIntensity: 0.35 }), u || U, axis || "x"); }
+        var decal = document.createElement("canvas"); decal.width = 3044; decal.height = 1600;
+        var decalTex = new THREE.CanvasTexture(decal); decalTex.anisotropy = 8; LIV.uDecal.value = decalTex;
+        var IMG = {};
+        function drawLivery() {
+          var x = decal.getContext("2d"); x.clearRect(0, 0, 3044, 1600);
+          [1, -1].forEach(function (s) {
+            function X(y) { return s > 0 ? y : 3044 - y; } function Y(z) { return s > 0 ? 800 - z : 1600 - z; }
+            if (IMG.ink) { var lw = 360, lh = (lw * 801) / 1347, ya = 330; x.drawImage(IMG.ink, X(s > 0 ? ya : ya + lw), Y(268) - lh / 2, lw, lh); }
+            x.font = "600 44px Sora"; x.fillStyle = "#241f1b"; x.textBaseline = "middle";
+            var txt = "Natural unrefined rolling papers", tw = x.measureText(txt).width, yb = 1930;
+            x.fillText(txt, X(s > 0 ? yb : yb + tw), Y(262));
+            if (IMG.rev) { var fw = 300, fh = (fw * 801) / 1347; x.drawImage(IMG.rev, X(s > 0 ? 2660 : 2660 + fw), Y(572) - fh / 2, fw, fh); }
+          });
+          decalTex.needsUpdate = true;
+        }
+        function preparePlane(root) {
+          var inner = new THREE.Group(); inner.add(root);
+          inner.scale.setScalar(PK); inner.position.set(-PX0 * PK, -PZ0 * PK, PY0 * PK);
+          plane.add(inner); inner.updateMatrixWorld(true);
+          var hide = [], splits = [];
+          root.traverse(function (o) {
+            if (o.isLine || o.isLineSegments || o.isPoints) { hide.push(o); return; }
+            if (!o.isMesh) return;
+            var m = o.material, n = (m && m.name) || "";
+            if ((m.transparent && m.opacity < 0.05) || n === "windows2") { hide.push(o); return; }
+            if (n === "material_35") { o.material = fuselageMat(); return; }
+            if (/^(wheels|Silver|material_90|lightgear|00087)$/.test(n)) { hide.push(o); return; } // gear up
+            if (n === "0132_LightGray") splits.push(o);
+            if (n === "Color_005_2") { o.material = new THREE.MeshStandardMaterial({ color: C(0x2b2f36), metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide }); return; }
+            if (n === "windows") { o.material = new THREE.MeshPhysicalMaterial({ color: 0x06080c, roughness: 0.06, clearcoat: 1, side: THREE.DoubleSide }); return; }
+            var c = m.color ? m.color.clone() : new THREE.Color(1, 1, 1);
+            o.material = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.42, metalness: 0.08, clearcoat: 0.25, clearcoatRoughness: 0.4, side: THREE.DoubleSide, transparent: m.transparent, opacity: m.opacity, envMapIntensity: 0.9 });
+          });
+          hide.forEach(function (o) { o.visible = false; });
+          // the gear-bay doors live in one mesh with the wing roots: keep only the rest (the gear is up)
+          splits.forEach(function (o) {
+            var g = o.geometry, p = g.attributes.position, idx = g.index ? g.index.array : null, n = idx ? idx.length : p.count, Bv = [];
+            for (var i = 0; i < n; i += 3) {
+              var a = idx ? idx[i] : i, c = idx ? idx[i + 1] : i + 1, d = idx ? idx[i + 2] : i + 2;
+              var cx = (p.getX(a) + p.getX(c) + p.getX(d)) / 3, cy = (p.getY(a) + p.getY(c) + p.getY(d)) / 3, cz = (p.getZ(a) + p.getZ(c) + p.getZ(d)) / 3;
+              if (!(cz < 215 && cx > 1000 && cx < 1620 && cy > 230 && cy < 1720)) Bv.push(a, c, d);
+            }
+            var gB = new THREE.BufferGeometry(); Object.keys(g.attributes).forEach(function (k) { gB.setAttribute(k, g.attributes[k]); }); gB.setIndex(Bv); o.geometry = gB;
+          });
+          function L(col, size, x, y, z, kind) { var s = sprite(col, size, 1); s.position.set(x, y, z); plane.add(s); PL.push({ s: s, size: size, kind: kind }); }
+          L(0xff2a2a, 0.24, 3.46, 0.02, -1.62, "nav"); L(0x2aff6a, 0.24, -3.46, 0.02, -1.62, "nav"); L(0xffffff, 0.2, 0, 0.27, -3.93, "nav");
+          L(0xffffff, 0.42, 3.45, 0.03, -1.7, "strobe"); L(0xffffff, 0.42, -3.45, 0.03, -1.7, "strobe"); L(0xffffff, 0.32, 0, 0.27, -3.95, "strobe");
+          L(0xff2020, 0.45, 0, 0.37, 0.45, "beacon"); L(0xff2020, 0.45, 0, -0.36, 0.72, "beacon");
+        }
+        var DOOR = new THREE.Vector3(-0.36, -0.19, 2.03); // the side cargo door, in the plane's frame
+        var doorGlow = sprite(0x9fe6ff, 2.4, 0, null); doorGlow.position.copy(DOOR); plane.add(doorGlow);
+        var streakW = []; for (var si = 0; si < 20; si++) streakW.push(sprite(si === 0 ? 0xffffff : 0x9fe6ff, si === 0 ? 1.7 : 1.1 * (1 - si / 21), 0, WSC));
 
+        // ══ the box's world (cm) ═══════════════════════════════════════════════════════════════════════════════════════
+        BSC.add(new THREE.HemisphereLight(0xb9d3ef, 0x8f7152, 0.55));
+        var sunB = new THREE.DirectionalLight(0xffd6ad, 1.05); sunB.castShadow = true; sunB.shadow.mapSize.set(2048, 2048);
+        (function (c) { c.left = -90; c.right = 90; c.top = 90; c.bottom = -90; c.near = 1; c.far = 900; })(sunB.shadow.camera);
+        sunB.shadow.bias = -0.0006; sunB.shadow.normalBias = 0.02; sunB.shadow.radius = 3; BSC.add(sunB); BSC.add(sunB.target);
+
+        var INK = { uInk: { value: 0 } };
+        var backMat = new THREE.MeshStandardMaterial({ color: C(0xcfc6bb), roughness: 0.9, side: THREE.BackSide, envMapIntensity: 0.2 });
+        var boardMat = new THREE.MeshStandardMaterial({ color: C(0xe2d9ce), roughness: 0.85, envMapIntensity: 0.2 });
+        function artMat(t) {
+          var m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.42, metalness: 0, envMapIntensity: 0.3 });
+          m.onBeforeCompile = function (sh) {
+            sh.uniforms.uInk = INK.uInk;
+            sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uInk;")
+              .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(0.80, 0.77, 0.72), diffuseColor.rgb, uInk);");
+          };
+          m.customProgramCacheKey = function () { return "ink"; };
+          return m;
+        }
+        function plainArt(t) { return new THREE.MeshStandardMaterial({ map: t, roughness: 0.42, metalness: 0, envMapIntensity: 0.3 }); }
         function shapeOf(pts) { var s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]); s.closePath(); return s; }
         function uvRect(geo, x0, y0, x1, y1, flip) {
           var p = geo.attributes.position, uv = geo.attributes.uv;
@@ -143,12 +364,18 @@
           uv.needsUpdate = true; return geo;
         }
         function hinge(parent, x, y) { var g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); return g; }
-        function panel(parent, geo, mat) { var f = new THREE.Mesh(geo, mat), k = new THREE.Mesh(geo, backMat); parent.add(f); parent.add(k); return f; }
+        function panel(parent, geo, mat) {
+          var f = new THREE.Mesh(geo, mat), k = new THREE.Mesh(geo, backMat); f.castShadow = f.receiveShadow = k.castShadow = k.receiveShadow = true;
+          parent.add(f); parent.add(k); return f;
+        }
 
-        // ── the rig: the box turns about its own centre ──────────────────────────────────────────────────────────────
-        var rig = new THREE.Group(); scene.add(rig);
+        // fly: where the box is and how it turns; rig: the point it turns about (the sheet's centre, then the box's)
+        var fly = new THREE.Group(); fly.rotation.order = "YXZ"; BSC.add(fly);
+        var rig = new THREE.Group(); fly.add(rig);
         var inner = new THREE.Group(); inner.position.set(-WL / 2, 0, WS / 2); rig.add(inner);
-        var w0, h1, h2, h3, hTab, hDA, hDB, hB, hLid, hFl, box2;
+        var FLAT_C = new THREE.Vector3(DIE_C[0] - WL / 2, DIE_C[1], WS / 2);
+        var w0, h1, h2, h3, hTab, hDA, hDB, hB, hLid, hFl;
+        var fly2 = new THREE.Group(); fly2.visible = false; BSC.add(fly2);
         function buildBox(T) {
           w0 = new THREE.Group(); inner.add(w0);
           panel(w0, uvRect(new THREE.ShapeGeometry(shapeOf([[0, 0], [WL, 0], [WL, HH], [0, HH]])), 0, 0, WL, HH), artMat(T.left));
@@ -171,210 +398,330 @@
           hLid = hinge(h3, 0, HH); panel(hLid, uvRect(new THREE.ShapeGeometry(shapeOf([[0, 0], [WS, 0], [WS, LID], [0, LID]])), 0, 0, WS, LID, true), artMat(T.lid));
           var fs = new THREE.Shape(), r = 0.55; fs.moveTo(0, 0); fs.lineTo(WS, 0); fs.lineTo(WS, FL - r); fs.quadraticCurveTo(WS, FL, WS - r, FL); fs.lineTo(r, FL); fs.quadraticCurveTo(0, FL, 0, FL - r); fs.closePath();
           hFl = hinge(hLid, 0, LID); panel(hFl, uvRect(new THREE.ShapeGeometry(fs, 8), 0, 0, WS, FL, true), artMat(T.flap));
-
-          // Pepa Ndogo 70 x 36, the sister box (74 x 155 x 48 mm), for the end card
-          var m2 = [T.n70r, T.n70l, T.n70t, T.n70b, T.n70f, T.n70k].map(function (t) { return artMat(t, U2, "y"); });
-          box2 = new THREE.Mesh(new THREE.BoxGeometry(7.4, 15.5, 4.8), m2);
-          box2.position.set(-10.5, 7.75, -12); box2.rotation.y = 24 * DEG; scene.add(box2);
+          // Pepa Ndogo 70 x 36, the sister box (74 x 155 x 48 mm)
+          var b2 = new THREE.Mesh(new THREE.BoxGeometry(7.4, 15.5, 4.8), [T.n70r, T.n70l, T.n70t, T.n70b, T.n70f, T.n70k].map(plainArt));
+          b2.castShadow = b2.receiveShadow = true; fly2.add(b2);
         }
 
-        // the contact shadow under the box once it stands on the floor
-        var shadow = (function () {
-          var c = document.createElement("canvas"); c.width = c.height = 256; var x = c.getContext("2d");
-          var g = x.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, "rgba(0,0,0,0.85)"); g.addColorStop(0.55, "rgba(0,0,0,0.45)"); g.addColorStop(1, "rgba(0,0,0,0)");
-          x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-          var m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0 }));
-          m.rotation.x = -PI / 2; m.scale.set(WL + 5, WS + 5, 1); m.renderOrder = 2; rig.add(m); return m;
-        })();
-        var shadow2 = shadow.clone(); shadow2.material = shadow.material.clone(); shadow2.scale.set(11, 9, 1); shadow2.position.set(-10.5, 0.02, -12); shadow2.rotation.z = 24 * DEG; scene.add(shadow2);
-
-        // ── the laser: the die's outline as a glowing cut that grows along its path ──────────────────────────────────
-        function glowTex(stops) {
-          var c = document.createElement("canvas"); c.width = c.height = 128; var x = c.getContext("2d");
-          var g = x.createRadialGradient(64, 64, 0, 64, 64, 64); stops.forEach(function (s) { g.addColorStop(s[0], s[1]); }); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-          return new THREE.CanvasTexture(c);
-        }
-        var lineCol = C(0x6fdcff).multiplyScalar(1.7);
-        function ribbon(paths, width, dash) {
-          // paths: arrays of [x, y] in die coordinates, split into short pieces so the draw range can grow smoothly
-          var pos = [], lens = [], L = 0, pts = [];
+        // the die's cut and fold lines, glowing on the blank sheet
+        function ribbon(paths, width, dash, col, op) {
+          var pos = [];
           paths.forEach(function (path) {
+            var L = 0;
             for (var i = 0; i < path.length - 1; i++) {
               var a = path[i], c = path[i + 1], dx = c[0] - a[0], dy = c[1] - a[1], len = Math.hypot(dx, dy); if (!len) continue;
-              var n = Math.max(1, Math.ceil(len / 0.2)), nx = -dy / len * width / 2, ny = dx / len * width / 2;
+              var n = Math.max(1, Math.ceil(len / 0.2)), nx = (-dy / len) * width / 2, ny = (dx / len) * width / 2;
               for (var k = 0; k < n; k++) {
                 var f0 = k / n, f1 = (k + 1) / n;
                 if (dash && ((L + len * f0) % dash[0]) > dash[1]) continue;
                 var x0 = a[0] + dx * f0, y0 = a[1] + dy * f0, x1 = a[0] + dx * f1, y1 = a[1] + dy * f1;
                 pos.push(x0 - nx, y0 - ny, 0, x1 - nx, y1 - ny, 0, x1 + nx, y1 + ny, 0, x0 - nx, y0 - ny, 0, x1 + nx, y1 + ny, 0, x0 + nx, y0 + ny, 0);
-                lens.push(L + len * f1); pts.push([x1, y1]);
               }
               L += len;
             }
           });
           var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-          var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: lineCol, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
-          m.position.z = 0.04; m.renderOrder = 4; m.frustumCulled = false; inner.add(m);
-          return { mesh: m, lens: lens, pts: pts, total: L };
+          var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }));
+          m.position.z = 0.03; m.renderOrder = 4; m.frustumCulled = false; inner.add(m); return m;
         }
-        function grow(r, p) {
-          var target = r.total * clamp(p, 0, 1), n = 0; while (n < r.lens.length && r.lens[n] <= target + 1e-6) n++;
-          r.mesh.geometry.setDrawRange(0, n * 6); r.mesh.visible = n > 0;
-          return n > 0 ? r.pts[n - 1] : null;
-        }
-        function arc(cx, cy, rx, ry, a0, a1, n) { var o = []; for (var i = 0; i <= n; i++) { var a = a0 + (a1 - a0) * i / n; o.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } return o; }
+        function arc(cx, cy, rx, ry, a0, a1, n) { var o = []; for (var i = 0; i <= n; i++) { var a = a0 + ((a1 - a0) * i) / n; o.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } return o; }
         function off(pts, dx, dy) { return pts.map(function (p) { return [p[0] + dx, p[1] + dy]; }); }
-        // the outline, walked once round the sheet from the glue tab
         var CUT = [[0, 0], [-1.52, 0.45], [-1.52, HH - 0.37], [0, HH]]
           .concat(off([[0, 1.45], [0.05, 1.5], [WL - 0.538, 1.5], [WL - 0.068, 0.58], [WL, 0]], 0, HH))
           .concat([[X1 + WS / 2 - NOTCH_R, HH]]).concat(arc(X1 + WS / 2, HH, NOTCH_R, NOTCH_D, PI, 2 * PI, 18)).concat([[X2, HH]])
           .concat(off([[0.068, 0.58], [0.538, 1.5], [WL - 0.05, 1.5], [WL, 1.45]], X2, HH))
           .concat([[X3, HH + LID], [X3, HH + LID + FL - 0.55]]).concat(arc(X3 + 0.55, HH + LID + FL - 0.55, 0.55, 0.55, PI, PI / 2, 6))
           .concat(arc(X4 - 0.55, HH + LID + FL - 0.55, 0.55, 0.55, PI / 2, 0, 6)).concat([[X4, 0]])
-          .concat(off(BOT_S.slice().reverse(), X3, 0))
-          .concat(off(BOT_L.slice().reverse(), X2, 0))
-          .concat(off(BOT_S.slice().reverse(), X1, 0))
-          .concat(off(BOT_L.slice().reverse(), 0, 0)).concat([[0, 0]]);
+          .concat(off(BOT_S.slice().reverse(), X3, 0)).concat(off(BOT_L.slice().reverse(), X2, 0))
+          .concat(off(BOT_S.slice().reverse(), X1, 0)).concat(off(BOT_L.slice().reverse(), 0, 0)).concat([[0, 0]]);
         var FOLDS = [
           [[0, 0], [0, HH]], [[X1, 0], [X1, HH]], [[X2, 0], [X2, HH]], [[X3, 0], [X3, HH]],
           [[0, HH], [X1, HH]], [[X2, HH], [X3, HH]], [[X3, HH], [X4, HH]], [[X3, HH + LID], [X4, HH + LID]],
           [[0, 0], [X4, 0]], [[X3, HH], [X3, HH + 1.45]],
         ];
-        var cutR, foldR, headA, headB, printBar, printGlow, scanBar2;
-        function buildLines() {
-          cutR = ribbon([CUT], 0.085);
-          foldR = ribbon(FOLDS, 0.05, [0.5, 0.3]);
-          headA = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex([[0, "rgba(255,255,255,1)"], [0.18, "rgba(170,236,255,0.9)"], [0.5, "rgba(80,200,255,0.25)"], [1, "rgba(60,180,255,0)"]]), color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true }));
-          headA.scale.set(2.6, 2.6, 1); headA.renderOrder = 6; inner.add(headA);
-          headB = new THREE.Sprite(headA.material.clone()); headB.scale.set(7, 7, 1); headB.material.opacity = 0.35; headB.renderOrder = 6; inner.add(headB);
-          var bc = document.createElement("canvas"); bc.width = 64; bc.height = 4; var bx = bc.getContext("2d");
-          var g = bx.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, "rgba(111,220,255,0)"); g.addColorStop(0.5, "rgba(230,250,255,1)"); g.addColorStop(1, "rgba(111,220,255,0)"); bx.fillStyle = g; bx.fillRect(0, 0, 64, 4);
-          var bt = new THREE.CanvasTexture(bc);
-          printBar = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 30), new THREE.MeshBasicMaterial({ map: bt, color: C(0xbff0ff).multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-          printBar.renderOrder = 7; inner.add(printBar);
-          printGlow = new THREE.Mesh(new THREE.PlaneGeometry(5, 30), new THREE.MeshBasicMaterial({ map: bt, color: C(0x5fd0ff), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-          printGlow.renderOrder = 7; inner.add(printGlow);
-          var vc = document.createElement("canvas"); vc.width = 4; vc.height = 64; var vx = vc.getContext("2d");
-          var vg = vx.createLinearGradient(0, 0, 0, 64); vg.addColorStop(0, "rgba(111,220,255,0)"); vg.addColorStop(0.5, "rgba(230,250,255,1)"); vg.addColorStop(1, "rgba(111,220,255,0)"); vx.fillStyle = vg; vx.fillRect(0, 0, 4, 64);
-          scanBar2 = new THREE.Mesh(new THREE.PlaneGeometry(11, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(vc), color: C(0xbff0ff).multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-          scanBar2.renderOrder = 7; scene.add(scanBar2);
+        var cutR = ribbon([CUT], 0.11, null, C(0x1aa8e0), 1), foldR = ribbon(FOLDS, 0.07, [0.5, 0.3], C(0x1aa8e0), 0.85);
+        var sheetGlow = sprite(0xbfeeff, 70, 0, null); sheetGlow.material.blending = THREE.AdditiveBlending; sheetGlow.renderOrder = -1; fly.add(sheetGlow);
+
+        // where it lands: a flat-topped rock on the grass, acacias, the mountain behind
+        var RT = 0, rock;
+        var R2 = rng(21);
+        function speckle(base, n, spread, seed, rep, size) {
+          var c = document.createElement("canvas"); c.width = c.height = size || 256; var x = c.getContext("2d"), r = rng(seed), S2 = c.width;
+          x.fillStyle = base; x.fillRect(0, 0, S2, S2);
+          for (var i = 0; i < n; i++) { var v = Math.round(128 + (r() - 0.5) * spread); x.fillStyle = "rgba(" + v + "," + v + "," + Math.round(v * 0.9) + ",0.16)"; x.fillRect(r() * S2, r() * S2, 1 + r() * 3, 1 + r() * 3); }
+          var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; return t;
         }
+        (function () {
+          var g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position;
+          for (var i = 0; i < p.count; i++) {
+            var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+            var n = 1 + 0.24 * (fbm2(x * 1.7 + 4 + y * 0.9, z * 1.7 + y * 1.3, 4) - 0.5) + 0.07 * (fbm2(x * 6 + 2 + y * 3, z * 6 + y * 5, 3) - 0.5);
+            x *= n; y *= n; z *= n;
+            if (y > 0.5) y = 0.5 + (y - 0.5) * 0.22;
+            p.setXYZ(i, x * 24, y * 20 - 2, z * 19);
+          }
+          g.computeVertexNormals();
+          rock = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffffff, map: speckle("#9a8b79", 12000, 200, 5, 2), roughness: 0.88, envMapIntensity: 0.35 }));
+          rock.castShadow = rock.receiveShadow = true; BSC.add(rock);
+          var top = 0; for (var j = 0; j < p.count; j++) if (Math.abs(p.getX(j)) < 8 && Math.abs(p.getZ(j)) < 6) top = Math.max(top, p.getY(j));
+          RT = top;
+        })();
+        var ground = (function () {
+          var c = document.createElement("canvas"); c.width = c.height = 512; var x = c.getContext("2d"), r = rng(9);
+          x.fillStyle = "#b89a5e"; x.fillRect(0, 0, 512, 512);
+          var cols = ["rgba(214,186,122,0.5)", "rgba(150,124,74,0.45)", "rgba(122,112,64,0.4)", "rgba(196,170,110,0.5)", "rgba(104,86,58,0.35)"];
+          for (var i = 0; i < 9000; i++) { x.strokeStyle = cols[i % cols.length]; x.lineWidth = 1 + r() * 1.5; var px = r() * 512, py = r() * 512, l = 3 + r() * 9, a = -PI / 2 + (r() - 0.5) * 1.2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
+          var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(36, 36); t.anisotropy = 8;
+          var gg = new THREE.CircleGeometry(4200, 72); gg.rotateX(-PI / 2);
+          var m = new THREE.MeshStandardMaterial({ map: t, roughness: 1, transparent: true, envMapIntensity: 0.2 });
+          m.onBeforeCompile = function (sh) {
+            sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vLp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLp = position.xz;");
+            sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vLp;").replace("#include <alphamap_fragment>", "#include <alphamap_fragment>\ndiffuseColor.a *= 1.0 - smoothstep(2400.0, 4200.0, length(vLp));");
+          };
+          var mesh = new THREE.Mesh(gg, m); mesh.receiveShadow = true; mesh.renderOrder = -5; BSC.add(mesh); return mesh;
+        })();
+        // grass: tufts of crossed blades
+        (function () {
+          var c = document.createElement("canvas"); c.width = c.height = 256; var x = c.getContext("2d"), r = rng(13);
+          var cols = ["#d8bd7c", "#c9a964", "#a89254", "#8d8a4e", "#e2cc92"];
+          for (var i = 0; i < 46; i++) {
+            x.strokeStyle = cols[i % cols.length]; x.lineWidth = 2 + r() * 3; x.lineCap = "round";
+            var bx = 128 + (r() - 0.5) * 70, lean = (r() - 0.5) * 120, hgt = 120 + r() * 130;
+            x.beginPath(); x.moveTo(bx, 256); x.quadraticCurveTo(bx + lean * 0.3, 256 - hgt * 0.6, bx + lean, 256 - hgt); x.stroke();
+          }
+          var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+          var P = [], UV = [], NN = [];
+          for (var q = 0; q < 3; q++) {
+            var a = (q * PI) / 3, cx = Math.cos(a) * 0.5, cz = Math.sin(a) * 0.5;
+            var v = [[-cx, 0, -cz, 0, 0], [cx, 0, cz, 1, 0], [cx, 1, cz, 1, 1], [-cx, 0, -cz, 0, 0], [cx, 1, cz, 1, 1], [-cx, 1, -cz, 0, 1]];
+            v.forEach(function (w) { P.push(w[0], w[1], w[2]); UV.push(w[3], w[4]); NN.push(0, 1, 0); });
+          }
+          var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(NN, 3));
+          var N = 2800, im = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.2 }), N);
+          var m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), n = 0;
+          for (var i2 = 0; n < N && i2 < 40000; i2++) {
+            var d = 150 + Math.pow(r(), 1.6) * 2600, ang = r() * 2 * PI, px = Math.cos(ang) * d, pz = Math.sin(ang) * d;
+            if (Math.hypot(px, pz) < 150 + 40 * r()) continue;
+            var s = 6 + r() * 12; ps.set(px, -0.5, pz); qq.setFromAxisAngle(UP, r() * 6.28); sc.set(s * (1 + r()), s, s * (1 + r()));
+            m4.compose(ps, qq, sc); im.setMatrixAt(n++, m4);
+          }
+          im.count = n; BSC.add(im);
+        })();
+        // acacias near the rock, framing the mountain
+        function acacia(x, z, s, lean) {
+          var g = new THREE.Group(), bark = new THREE.MeshStandardMaterial({ color: C(0x3d2e24), roughness: 1, envMapIntensity: 0.2 }), leaf = new THREE.MeshStandardMaterial({ color: C(0x55632f), roughness: 1, envMapIntensity: 0.2 });
+          var tr = new THREE.Mesh(new THREE.CylinderGeometry(14, 22, 330, 7), bark); tr.position.y = 165; tr.rotation.z = lean; g.add(tr);
+          var r = rng(Math.round(x + z));
+          for (var i = 0; i < 4; i++) {
+            var a = (i / 4) * 2 * PI + r(), br = new THREE.Mesh(new THREE.CylinderGeometry(5, 9, 240, 6), bark);
+            br.position.set(Math.cos(a) * 60 + lean * -330, 420, Math.sin(a) * 60); br.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); g.add(br);
+          }
+          for (var j = 0; j < 9; j++) {
+            var a2 = r() * 2 * PI, d = r() * 230, cr = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 7), leaf);
+            cr.scale.set(170 + r() * 90, 38 + r() * 20, 150 + r() * 80); cr.position.set(Math.cos(a2) * d + lean * -330, 520 + r() * 40, Math.sin(a2) * d); g.add(cr);
+          }
+          g.position.set(x, 0, z); g.scale.setScalar(s); BSC.add(g); return g;
+        }
+        acacia(3900, -4600, 1.0, 0.08); acacia(2900, -5600, 1.2, -0.05); acacia(-5600, -8200, 1.4, 0.03); acacia(1700, 1400, 0.9, 0.1);
+
+        // dust where a box lands
+        function dustSet(n) { var a = []; for (var i = 0; i < n; i++) { var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xdcc8a6, transparent: true, depthWrite: false, opacity: 0 })); BSC.add(s); a.push(s); } return a; }
+        function dust(set, cx, cy, cz, t0, t, r0) {
+          var age = t - t0;
+          set.forEach(function (s, i) {
+            if (age < 0 || age > 1.5) { s.visible = false; return; }
+            s.visible = true; var a = (i / set.length) * 2 * PI + i * 0.7, e = 1 - Math.pow(1 - age / 1.5, 3), rad = r0 + e * 26;
+            s.position.set(cx + Math.cos(a) * rad, cy + 1.5 + e * 6, cz + Math.sin(a) * rad); s.scale.setScalar(7 + e * 20); s.material.opacity = 0.5 * Math.pow(1 - age / 1.5, 1.6);
+          });
+        }
+        var dust1 = dustSet(14), dust2 = dustSet(12);
+        var BX1 = new THREE.Vector3(0, 0, 0), BX2 = new THREE.Vector3(-31, 0, -3), Y1 = 168, Y2 = 18;
+        // the second box arrives as light from the plane
+        var streakB = []; for (var sj = 0; sj < 16; sj++) streakB.push(sprite(sj === 0 ? 0xffffff : 0x9fe6ff, 1, 0, BSC));
+        var flash2 = sprite(0xdff6ff, 60, 0, BSC);
+        var SB0 = new THREE.Vector3(3900, 2900, -8900);
 
         // ── the state the timeline drives ────────────────────────────────────────────────────────────────────────────
-        // the cover: the finished box, the notch wall front-left and a long wall front-right
         var S = {
-          t: 0, tab: 87, a1: 90, a2: 90, a3: 90, bf: 90, dust: 94, lid: 90, flap: 95,
-          rigY: 0, camRigY: 0, spin: -136, az: 0, el: 15, dist: 64, focus: 1, tx: 0, ty: 3.2, tz: 0,
-          printX: 1e4, head: 0, lineA: 0, cut: 1, folds: 0, dims: 0, dimsA: 1, shadow: 1,
-          c1: 0, c2: 0, c3: 0, c4: 0, qr: 0, out: 0, box2: -1e4, head2: 0, shadow2: 0,
+          t: 0, tab: 0, a1: 0, a2: 0, a3: 0, bf: 0, dust: 0, lid: 0, flap: 0, focus: 0, spin: 0,
+          cAz: -20, cEl: 12, cDist: 75, cTx: 0, cTy: 0, cFov: 50,
+          lineA: 1, glow: 1, mist: 0, door: 0,
+          c1: 0, c2: 0, c3: 0, c4: 0, qr: 0, out: 0,
         };
-        var vA = new THREE.Vector3(), vB = new THREE.Vector3(), tgt = new THREE.Vector3();
-        var DIE_C = [19.94, 8.44];
 
+        // ── the shots in the world ───────────────────────────────────────────────────────────────────────────────────
+        var vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), f3 = new THREE.Vector3(), r3 = new THREE.Vector3(), u3 = new THREE.Vector3(), tgt = new THREE.Vector3();
+        function setFov(cam, f) { if (Math.abs(cam.fov - f) > 1e-4) { cam.fov = f; cam.updateProjectionMatrix(); } }
+        function aim(px, py, pz, tx, ty, tz, roll, fov) { camW.position.set(px, py, pz); camW.up.copy(UP); camW.lookAt(tx, ty, tz); if (roll) camW.rotateZ(roll); setFov(camW, fov); }
+        function pose(x, y, z, yaw, pitch, roll) { plane.visible = true; plane.position.set(x, y, z); plane.rotation.set(pitch || 0, yaw, roll || 0); }
+        // shot C and D: the plane flies east past the summit, 8.6 km south of it
+        function ppD(q) { return [31 + 28 * q, 556 - 0.3 * q, 860]; }
+
+        function world(t) {
+          if (t < T_B) {
+            var p = t / T_B;
+            aim(lerp(-300, -285, p), lerp(462, 460, p), lerp(2650, 2560, p), 0, 415, 0, 0, 40);
+          } else if (t < T_C) {
+            // the plane overtakes from behind the camera and heads for the summit
+            var q = t - T_B, pb = q / (T_C - T_B);
+            vA.set(lerp(-285, -262, pb), lerp(460, 458, pb), lerp(2560, 2380, pb)); vB.set(0, lerp(415, 428, pb), 0);
+            aim(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, 0, 40);
+            f3.subVectors(vB, vA).normalize(); r3.crossVectors(f3, UP).normalize(); u3.crossVectors(r3, f3);
+            vC.copy(vA).addScaledVector(r3, lerp(3.6, 0.9, pb)).addScaledVector(u3, lerp(-1.6, -0.6, pb)).addScaledVector(f3, -14 + 36 * q);
+            plane.visible = true; plane.position.copy(vC); plane.rotation.set(0, 0, 0); plane.lookAt(vC.x + f3.x, vC.y + f3.y, vC.z + f3.z); plane.rotateZ(-0.1 * (1 - pb));
+          } else if (t < T_D) {
+            // alongside: the livery, the summit beneath
+            var q2 = t - T_C, P2 = [-34 + 28 * q2, 556, 860];
+            pose(P2[0], P2[1], P2[2], PI / 2, 0, 0.05 * Math.sin(q2 * 1.3));
+            aim(P2[0] - 1.2 + 1.1 * q2, P2[1] + 1.4, P2[2] + 19, P2[0] - 0.4 + 0.5 * q2, P2[1] + 0.1, P2[2], 0, 40);
+          } else {
+            // from below: the door glows, and on the hit the parcel of light drops
+            var q3 = t - T_D, P3 = ppD(q3);
+            pose(P3[0], P3[1], P3[2], PI / 2, -0.02, 0.05);
+            plane.updateMatrixWorld(true);
+            var th = t - T_HIT, cp = vA.set(P3[0] - 13 + 2.5 * q3, P3[1] - 6.5, P3[2] + 10.5);
+            tgt.set(P3[0] + 1.5, P3[1] - 0.6, P3[2] + 0.4);
+            if (th >= 0) {
+              var P0 = ppD(T_HIT - T_D); vB.set(P0[0] + DOOR.z, P0[1] + DOOR.y, P0[2] - DOOR.x);
+              streakW.forEach(function (s, i) {
+                var tt = th - i * 0.02; if (tt < 0) return;
+                s.visible = true; s.position.set(vB.x + 16 * tt, vB.y - (4 * tt + 26 * tt * tt), vB.z + 6 * tt); s.material.opacity = i === 0 ? 1 : 0.7 * (1 - i / 20);
+              });
+              var hd = streakW[0].position, k = smooth(0, 0.45, th);
+              tgt.lerp(hd, k); cp.y -= 4 * k;
+            }
+            aim(cp.x, cp.y, cp.z, tgt.x, tgt.y, tgt.z, 0, 46);
+          }
+        }
+
+        // ── the box: where it is and how the box camera sees it; the world camera copies it ──────────────────────────
+        var restT = new THREE.Vector3();
+        // the end shot looks from az -20: the plane crosses 700 m out, 140 m up, right to left
+        var EAZ = -20 * DEG, HD = new THREE.Vector3(-Math.sin(EAZ), 0, -Math.cos(EAZ)), HR = new THREE.Vector3(Math.cos(EAZ), 0, -Math.sin(EAZ));
+        function endPlane(t) { var q = t - T_H, o = 24 - 21 * q; return vB.set(LW.x + HD.x * 70 + HR.x * o, LW.y + 14, LW.z + HD.z * 70 + HR.z * o); }
+        function altB(t) {
+          var restY = RT + HH / 2;
+          if (t < 12.4) { var p = pr(t, T_E, 12.4); return (538 - 368 * p * p - HL) * 1000; }
+          if (t < 17.6) { var p2 = pr(t, 12.4, 17.6), f = 1 - Math.pow(1 - p2, 3); return lerp((170 - HL) * 1000, 260, f); }
+          if (t < T_LAND) { var p3 = pr(t, 17.6, T_LAND); return lerp(260, restY, p3 * p3); }
+          var q = t - T_LAND; return restY + (q < 0.26 ? 1.3 * Math.sin((PI * q) / 0.26) : 0);
+        }
+        function boxWorld(t) {
+          var settle = smooth(16.6, 18.9, t);
+          fly.position.set(lerp(0, BX1.x, settle), altB(t), lerp(0, BX1.z, settle));
+          var amp = 1 - smooth(12.2, 13.9, t);
+          var rx = amp * (0.32 * Math.sin(2.3 * t + 0.4) + 0.18 * Math.sin(3.7 * t)), rz = amp * 0.3 * Math.sin(1.7 * t + 1.1), ry = amp * 0.45 * Math.sin(1.3 * t);
+          fly.rotation.set(rx, S.spin * DEG + ry, rz);
+          rig.position.set(-lerp(FLAT_C.x, 0, S.focus), -lerp(FLAT_C.y, HH / 2, S.focus), -lerp(FLAT_C.z, 0, S.focus));
+          // the camera
+          restT.set(BX1.x, RT + HH / 2, BX1.z);
+          tgt.copy(fly.position);
+          tgt.x += S.cTx; tgt.y += S.cTy;
+          var az = S.cAz * DEG, el = S.cEl * DEG;
+          camB.position.set(tgt.x + S.cDist * Math.sin(az) * Math.cos(el), tgt.y + S.cDist * Math.sin(el), tgt.z + S.cDist * Math.cos(az) * Math.cos(el));
+          camB.up.copy(UP); camB.lookAt(tgt); setFov(camB, S.cFov);
+          camW.position.set(LW.x + camB.position.x / 1000, LW.y + camB.position.y / 1000, LW.z + camB.position.z / 1000);
+          camW.quaternion.copy(camB.quaternion); setFov(camW, S.cFov);
+          // the sun's shadow follows the box
+          sunB.target.position.copy(restT); sunB.position.copy(restT).addScaledVector(SUN, 400);
+          if (fly.position.y > 4000) { sunB.target.position.copy(fly.position); sunB.position.copy(fly.position).addScaledVector(SUN, 400); }
+          // the blank sheet's glow and lines
+          sheetGlow.material.opacity = 0.3 * S.glow; sheetGlow.visible = S.glow > 0.001;
+          cutR.material.opacity = S.lineA; foldR.material.opacity = 0.85 * S.lineA; cutR.visible = foldR.visible = S.lineA > 0.001;
+          dust(dust1, BX1.x, RT, BX1.z, T_LAND, t, 7);
+          // the 70 x 36 box, brought by the plane
+          endPlane(29.0); SB0.subVectors(vB, LW).multiplyScalar(1000); SB0.y -= 600;
+          var sp = pr(t, 29.0, 30.42);
+          streakB.forEach(function (s, i) {
+            var tt = sp - i * 0.016; s.visible = t >= 29.0 && t < 30.45 && tt >= 0;
+            if (!s.visible) return; var e = Math.pow(tt, 1.7);
+            s.position.set(lerp(SB0.x, BX2.x, e), lerp(SB0.y, 8, e), lerp(SB0.z, BX2.z, e)); s.material.opacity = i === 0 ? 1 : 0.7 * (1 - i / 16);
+            s.scale.setScalar(lerp(1500, 55, Math.pow(e, 0.6)) * (i === 0 ? 1 : 0.7 * (1 - i / 17)));
+          });
+          var arrive = smooth(30.25, 30.5, t);
+          fly2.visible = t >= 30.25; fly2.scale.setScalar(0.7 + 0.3 * arrive);
+          fly2.position.set(BX2.x, 7.75 + (1 - pr(t, 30.25, 30.615)) * 22, BX2.z); fly2.rotation.set(0, Y2 * DEG, 0);
+          flash2.visible = t > 30.2 && t < 31.2; flash2.position.set(BX2.x, 9, BX2.z); flash2.material.opacity = 0.9 * smooth(30.2, 30.38, t) * (1 - smooth(30.4, 31.1, t));
+          dust(dust2, BX2.x, 0, BX2.z, 30.615, t, 4);
+          // the plane crosses the sky as it drops it
+          if (t >= T_H - 0.2 && t < T_H + 3.4) { endPlane(t); pose(vB.x, vB.y, vB.z, Math.atan2(-HR.x, -HR.z), 0.02, -0.05); }
+        }
+
+        // ── drawing a frame ──────────────────────────────────────────────────────────────────────────────────────────
+        var sorted = clouds.slice();
         function render() {
           if (!w0) return;
+          var t = S.t, boxShot = t >= T_E;
           hTab.rotation.y = -S.tab * DEG;
           hDA.rotation.x = -S.dust * DEG; hDB.rotation.x = -S.dust * DEG;
           for (var i = 0; i < 4; i++) hB[i].rotation.x = S.bf * DEG * (1 + [0, 0.017, 0.011, 0.023][i]);
           h1.rotation.y = S.a1 * DEG; h2.rotation.y = S.a2 * DEG; h3.rotation.y = S.a3 * DEG;
           hLid.rotation.x = -S.lid * DEG; hFl.rotation.x = -S.flap * DEG;
-          rig.position.y = S.rigY; rig.rotation.y = S.spin * DEG;
-          scene.updateMatrixWorld(true);
-
-          // camera: from the flat sheet's centre to the box's centre
-          vA.set(DIE_C[0], DIE_C[1], 0); inner.localToWorld(vA);
-          vB.set(WL / 2, HH / 2, -WS / 2); inner.localToWorld(vB);
-          tgt.lerpVectors(vA, vB, S.focus); tgt.x += S.tx; tgt.y += S.ty + (S.camRigY - S.rigY); tgt.z += S.tz;
-          var az = S.az * DEG, el = S.el * DEG;
-          camera.position.set(tgt.x + S.dist * Math.sin(az) * Math.cos(el), tgt.y + S.dist * Math.sin(el), tgt.z + S.dist * Math.cos(az) * Math.cos(el));
-          camera.lookAt(tgt);
-
-          // the print head runs in world x; while the sheet is flat and square to the world, inner x = world x + WL / 2
-          U.uPrintX.value = S.printX; U.uHead.value = S.head;
-          var px = S.printX + WL / 2;
-          printBar.visible = printGlow.visible = S.head > 0.001;
-          printBar.position.set(px, DIE_C[1], 0.12); printGlow.position.set(px, DIE_C[1], 0.1);
-          printBar.material.opacity = S.head; printGlow.material.opacity = 0.35 * S.head;
-          U2.uPrintX.value = S.box2; U2.uHead.value = S.head2;
-          scanBar2.visible = S.head2 > 0.001; scanBar2.position.set(box2.position.x, S.box2, box2.position.z + 3); scanBar2.material.opacity = S.head2;
-          scanBar2.quaternion.copy(camera.quaternion);
-
-          // the cut
-          cutR.mesh.material.opacity = S.lineA; foldR.mesh.material.opacity = S.lineA * 0.8;
-          var hp = grow(cutR, S.cut); grow(foldR, S.folds);
-          var cutting = S.cut > 0.0005 && S.cut < 0.9995 && S.lineA > 0;
-          headA.visible = headB.visible = cutting && !!hp;
-          if (hp) { headA.position.set(hp[0], hp[1], 0.08); headB.position.copy(headA.position); }
-
-          shadow.position.y = 0.02 - S.rigY; shadow.material.opacity = S.shadow * 0.75 * clamp(1 - S.rigY / 6, 0, 1);
-          shadow2.material.opacity = S.shadow2 * 0.7;
-
-          renderer.render(scene, camera);
-          drawOverlay();
+          INK.uInk.value = t >= 12.0 ? 1 : 0;
+          LIV.uDoor.value = S.door; doorGlow.material.opacity = 0.85 * S.door; doorGlow.visible = S.door > 0.001;
+          plane.visible = false; streakW.forEach(function (s) { s.visible = false; });
+          if (boxShot) boxWorld(t); else world(t);
+          // the plane's lights
+          PL.forEach(function (l) {
+            var on = 1;
+            if (l.kind === "strobe") on = (t % 1.1) < 0.06 ? 1 : 0;
+            if (l.kind === "beacon") on = 0.35 + 0.65 * Math.max(0, Math.sin(t * 6.3));
+            l.s.material.opacity = on; l.s.visible = on > 0.01;
+          });
+          // the cloud: a sea above, a belt round the mountain below
+          CLU.uRing.value = t >= 12.0 ? 1 : 0;
+          dome.position.copy(camW.position);
+          clouds.forEach(function (m) { m.position.x = camW.position.x; m.position.z = camW.position.z; });
+          sorted.sort(function (a, c) { return Math.abs(c.position.y - camW.position.y) - Math.abs(a.position.y - camW.position.y); });
+          sorted.forEach(function (m, j) { m.renderOrder = -40 + j; });
+          WSC.updateMatrixWorld(true);
+          renderer.clear(); renderer.render(WSC, camW);
+          if (boxShot) { renderer.clearDepth(); renderer.render(BSC, camB); }
+          drawOverlay(t, boxShot);
         }
 
-        // ── the overlay: the die's measurements, the callouts, the code being read ───────────────────────────────────
+        // ── the overlay: the callouts, the code being read, the cloud ────────────────────────────────────────────────
         var ov = document.getElementById("ov"), ox = ov.getContext("2d");
         var pv = new THREE.Vector3();
-        function proj(obj, x, y) { pv.set(x, y, 0.02); obj.localToWorld(pv); pv.project(camera); return [(pv.x + 1) * W / 2, (1 - pv.y) * H / 2]; }
-        var CY = "rgba(111,220,255,", INK = "#f6efe8";
-        function dimLine(a, c, label, p, vertical) {
-          if (p <= 0) return;
-          var mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2, e = smooth(0, 0.6, p);
-          var ax = mx + (a[0] - mx) * e, ay = my + (a[1] - my) * e, cx = mx + (c[0] - mx) * e, cy = my + (c[1] - my) * e;
-          ox.globalAlpha = Math.min(1, p * 3) * S.dimsA;
-          ox.strokeStyle = CY + "0.95)"; ox.lineWidth = 2.5; ox.beginPath(); ox.moveTo(ax, ay); ox.lineTo(cx, cy); ox.stroke();
-          var nx = vertical ? 12 : 0, ny = vertical ? 0 : 12;
-          ox.beginPath(); ox.moveTo(ax - nx, ay - ny); ox.lineTo(ax + nx, ay + ny); ox.moveTo(cx - nx, cy - ny); ox.lineTo(cx + nx, cy + ny); ox.stroke();
-          ox.globalAlpha *= smooth(0.35, 1, p); ox.fillStyle = INK; ox.font = "600 32px 'Geist Mono'"; ox.textBaseline = "middle";
-          if (vertical) { ox.save(); ox.translate(mx + 30, my); ox.rotate(-PI / 2); ox.textAlign = "center"; ox.fillText(label, 0, 0); ox.restore(); }
-          else { ox.textAlign = "center"; ox.fillText(label, mx, my - 30); }
-          ox.globalAlpha = 1;
-        }
+        function proj(obj, x, y) { pv.set(x, y, 0.02); obj.localToWorld(pv); pv.project(camB); return [((pv.x + 1) * W) / 2, ((1 - pv.y) * H) / 2]; }
+        var CY = "rgba(140,228,255,", INKC = "#fffaf4";
         function callout(A, bx, by, text, sub, p) {
           if (p <= 0.001) return;
           var lp = smooth(0, 0.5, p), tp = smooth(0.3, 1, p), al = clamp(p * 5, 0, 1);
           ox.font = "700 46px Sora"; var w1 = ox.measureText(text).width; ox.font = "500 30px Sora"; var w2 = sub ? ox.measureText(sub).width : 0; var wd = Math.max(w1, w2);
           var left = A[0] > bx + wd / 2, kx = left ? bx + wd + 22 : bx - 22, ky = by + 30;
-          ox.globalAlpha = al;
-          ox.fillStyle = "#eafcff"; ox.beginPath(); ox.arc(A[0], A[1], 7, 0, 2 * PI); ox.fill();
-          ox.strokeStyle = CY + "0.9)"; ox.lineWidth = 2.5; ox.beginPath(); ox.arc(A[0], A[1], 15 + 10 * (1 - lp), 0, 2 * PI); ox.stroke();
+          ox.globalAlpha = al; ox.shadowColor = "rgba(0,0,0,0.55)"; ox.shadowBlur = 14;
+          ox.fillStyle = "#f2fdff"; ox.beginPath(); ox.arc(A[0], A[1], 7, 0, 2 * PI); ox.fill();
+          ox.strokeStyle = CY + "0.95)"; ox.lineWidth = 3; ox.beginPath(); ox.arc(A[0], A[1], 15 + 10 * (1 - lp), 0, 2 * PI); ox.stroke();
           ox.beginPath(); ox.moveTo(A[0], A[1]); ox.lineTo(A[0] + (kx - A[0]) * lp, A[1] + (ky - A[1]) * lp); ox.stroke();
           ox.save(); ox.beginPath(); ox.rect(bx - 6, by - 10, (wd + 12) * tp, 120); ox.clip();
           ox.textBaseline = "alphabetic"; ox.textAlign = "left";
-          ox.fillStyle = INK; ox.font = "700 46px Sora"; ox.fillText(text, bx, by + 44);
-          if (sub) { ox.fillStyle = "rgba(170,226,248,0.92)"; ox.font = "500 30px Sora"; ox.fillText(sub, bx, by + 88); }
-          ox.restore(); ox.globalAlpha = 1;
+          ox.fillStyle = INKC; ox.font = "700 46px Sora"; ox.fillText(text, bx, by + 44);
+          if (sub) { ox.fillStyle = "rgba(190,238,255,1)"; ox.font = "500 30px Sora"; ox.fillText(sub, bx, by + 88); }
+          ox.restore(); ox.globalAlpha = 1; ox.shadowBlur = 0;
         }
-        function vignette() {
-          var g = ox.createRadialGradient(W / 2, H * 0.52, H * 0.28, W / 2, H * 0.52, H * 0.78);
-          g.addColorStop(0, "rgba(3,4,6,0)"); g.addColorStop(1, "rgba(3,4,6,0.6)"); ox.fillStyle = g; ox.fillRect(0, 0, W, H);
-        }
-        function drawOverlay() {
+        function drawOverlay(t, boxShot) {
           ox.clearRect(0, 0, W, H);
-          vignette();
-          // the die's real sizes, while it lies flat
-          if (S.dims > 0 && S.dimsA > 0) {
-            dimLine(proj(w0, 0, HH + 2.6), proj(w0, WL, HH + 2.6), "126 mm", clamp(S.dims * 3, 0, 1));
-            dimLine(proj(w0, X1, HH + 2.0), proj(w0, X2, HH + 2.0), "81 mm", clamp(S.dims * 3 - 1, 0, 1));
-            dimLine(proj(w0, X4 + 1.3, 0), proj(w0, X4 + 1.3, HH), "55 mm", clamp(S.dims * 3 - 2, 0, 1), true);
+          var g = ox.createRadialGradient(W / 2, H * 0.5, H * 0.32, W / 2, H * 0.5, H * 0.8);
+          g.addColorStop(0, "rgba(10,8,6,0)"); g.addColorStop(1, "rgba(10,8,6,0.32)"); ox.fillStyle = g; ox.fillRect(0, 0, W, H);
+          if (boxShot && w0) {
+            var fade = 1 - S.out;
+            if (S.c1 > 0) callout(proj(h2, 1.13, 4.57), 110, 1400, "50 booklets", "in every box", S.c1 * fade);
+            if (S.c2 > 0) callout(proj(h2, 8.44, 4.19), 600, 600, "50 leaves", "in every booklet", S.c2 * fade);
+            if (S.c3 > 0) callout(proj(h2, 4.28, 4.36), 110, 1400, "Slow burn", "natural, unrefined", S.c3 * fade);
+            if (S.qr > 0) {
+              // the code is read by a line of light passing over it; the code itself stays clear
+              var q = [proj(h1, 5.95, 5.2), proj(h1, 7.9, 5.2), proj(h1, 7.9, 3.27), proj(h1, 5.95, 3.27)];
+              var qa = clamp(S.qr * 6, 0, 1) * clamp((1 - S.qr) * 6, 0, 1) * fade, s = clamp(S.qr * 1.1, 0, 1);
+              ox.save(); ox.globalAlpha = qa; ox.strokeStyle = CY + "0.95)"; ox.lineWidth = 3; ox.shadowColor = CY + "1)"; ox.shadowBlur = 12;
+              ox.beginPath(); ox.moveTo(q[0][0], q[0][1]); for (var i = 1; i < 4; i++) ox.lineTo(q[i][0], q[i][1]); ox.closePath(); ox.stroke();
+              var l0 = [lerp(q[0][0], q[3][0], s), lerp(q[0][1], q[3][1], s)], l1 = [lerp(q[1][0], q[2][0], s), lerp(q[1][1], q[2][1], s)];
+              ox.strokeStyle = "rgba(235,252,255,0.9)"; ox.lineWidth = 3; ox.beginPath(); ox.moveTo(l0[0], l0[1]); ox.lineTo(l1[0], l1[1]); ox.stroke();
+              ox.restore();
+            }
+            if (S.c4 > 0) callout(proj(h1, 6.92, 3.3), 560, 1400, "Scan the code", "zelab.site/p2", S.c4 * fade);
           }
-          var fade = 1 - S.out;
-          // what the box holds, pointed at where the box says it
-          if (S.c1 > 0) callout(proj(w0, 1.26, HH - 0.925), 120, 1430, "50 booklets", "in every box", S.c1 * fade);
-          if (S.c2 > 0) callout(proj(hLid, 7.29, 1.147), 560, 560, "50 leaves", "in every booklet", S.c2 * fade);
-          if (S.c3 > 0) callout(proj(h3, 3.54, HH - 1.275), 120, 1430, "Slow burn", "natural, unrefined", S.c3 * fade);
-          if (S.qr > 0) {
-            var q = [proj(h3, 6.05, HH - 0.275), proj(h3, 7.675, HH - 0.275), proj(h3, 7.675, HH - 1.875), proj(h3, 6.05, HH - 1.875)];
-            var qa = clamp(S.qr * 6, 0, 1) * clamp((1 - S.qr) * 8, 0, 1) * fade, s = clamp(S.qr * 1.15, 0, 1);
-            ox.save(); ox.beginPath(); ox.moveTo(q[0][0], q[0][1]); for (var i = 1; i < 4; i++) ox.lineTo(q[i][0], q[i][1]); ox.closePath();
-            ox.globalAlpha = qa; ox.strokeStyle = CY + "0.95)"; ox.lineWidth = 3; ox.stroke(); ox.clip();
-            var l0 = [q[0][0] + (q[3][0] - q[0][0]) * s, q[0][1] + (q[3][1] - q[0][1]) * s], l1 = [q[1][0] + (q[2][0] - q[1][0]) * s, q[1][1] + (q[2][1] - q[1][1]) * s];
-            ox.fillStyle = CY + "0.16)"; ox.fill();
-            ox.strokeStyle = "rgba(235,252,255,1)"; ox.lineWidth = 4; ox.shadowColor = CY + "1)"; ox.shadowBlur = 18; ox.beginPath(); ox.moveTo(l0[0], l0[1]); ox.lineTo(l1[0], l1[1]); ox.stroke();
-            ox.restore();
-          }
-          if (S.c4 > 0) callout(proj(h3, 6.86, HH - 1.075), 590, 1430, "Scan the code", "zelab.site/p2", S.c4 * fade);
+          if (S.mist > 0.001) { ox.fillStyle = "rgba(246,244,240," + S.mist + ")"; ox.fillRect(0, 0, W, H); }
         }
 
         // ── loading ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -384,10 +731,14 @@
             loader.load(src, function (t) { t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; res([key, t]); }, undefined, function () { console.error("[pepa] missing", src); res([key, null]); });
           });
         }
+        function img(key, src) { return new Promise(function (res) { var im = new Image(); im.onload = function () { IMG[key] = im; res(null); }; im.onerror = function () { console.error("[pepa] missing", src); res(null); }; im.src = src; }); }
         var FILES = { left: "n77_left", front: "n77_front", right: "n77_right", back: "n77_back", lid: "n77_lid", flap: "n77_flap", dustA: "n77_dustA", dustB: "n77_dustB",
           n70f: "n70_front", n70k: "n70_back", n70l: "n70_left", n70r: "n70_right", n70t: "n70_top", n70b: "n70_bottom" };
         var waits = Object.keys(FILES).map(function (k) { return tex(k, "assets/box/" + FILES[k] + ".png"); });
-        if (document.fonts && document.fonts.load) ["500 30px Sora", "600 32px Sora", "700 46px Sora", "600 32px 'Geist Mono'"].forEach(function (f) { waits.push(document.fonts.load(f)); });
+        waits.push(img("ink", "assets/brand/pepa-logo-ink.png"), img("rev", "assets/brand/pepa-logo-reversed.png"));
+        if (document.fonts && document.fonts.load) ["500 30px Sora", "600 44px Sora", "700 46px Sora"].forEach(function (f) { waits.push(document.fonts.load(f).catch(function () { return null; })); });
+        var gltfLoader = new THREE.GLTFLoader();
+        waits.push(new Promise(function (res, rej) { gltfLoader.load("assets/models/b748f/scene.gltf", function (g) { res(["plane", g.scene]); }, undefined, rej); }));
 
         // ── the film ─────────────────────────────────────────────────────────────────────────────────────────────────
         var tl = gsap.timeline({ paused: true, defaults: { lazy: false } });
@@ -396,66 +747,43 @@
         function to(at, d, o, ease) { o.duration = d; o.ease = ease || io; tl.to(S, o, at); }
         tl.to(S, { t: END, duration: END, ease: "none" }, 0);
 
-        // 1. the cover: the finished box turns a little under its name
-        to(0, b(4) - 0.01, { spin: -124, dist: 62 }, "none");
-
-        // 2. one sheet: on the bar, the sheet stands flat and a laser cuts its outline
-        set(b(4), { tab: 0, a1: 0, a2: 0, a3: 0, bf: 0, dust: 0, lid: 0, flap: 0, rigY: 9, camRigY: 9, spin: 0, az: -8, el: 4, dist: 176, focus: 0, ty: 1.2, printX: -1e4, lineA: 1, cut: 0, folds: 0, shadow: 0 });
-        to(b(4), b(12) - b(4), { dist: 164, az: -5 }, "none");
-        to(b(4) + 0.08, 3.1, { cut: 1 }, "sine.inOut");
-        to(5.3, 0.8, { folds: 1 }, "none");
-        to(b(10), 0.95, { dims: 1 }, "none");
-        to(b(12) - 0.2, 0.18, { dimsA: 0 }, "power1.in");
-
-        // 3. the print head lays the artwork from end to end
-        set(b(12) - 0.06, { printX: -8.6 });
-        to(b(12) - 0.06, 0.12, { head: 1 }, "none");
-        to(b(12), 1.85, { printX: 35.6 }, "power1.inOut");
-        to(b(12) + 1.8, 0.16, { head: 0 }, "none");
-        set(b(12) + 1.97, { printX: 1e4 });
-        to(b(12) + 1.3, 0.9, { lineA: 0 }, "power1.in");
-
-        // 4. folded: the walls wrap round on the beats, the bottom locks, the dust flaps and the lid close, the lid tucks
-        to(b(16), 3.9, { az: 32, el: 20 }, io);
-        to(b(16), 4.1, { dist: 88 }, io);
-        to(b(16) + 0.05, 2.5, { focus: 1, ty: 5.6 }, io);
-        to(b(16) + 0.1, 0.55, { tab: 87 }, io);
-        to(b(17) - 0.15, b(18) - b(17) + 0.15, { a1: 90 }, "power3.inOut");
-        to(b(18) - 0.15, b(19) - b(18) + 0.15, { a2: 90 }, "power3.inOut");
-        to(b(19) - 0.15, b(20) - b(19) + 0.15, { a3: 90 }, "power3.inOut");
-        to(b(20) - 0.15, 0.6, { bf: 90 }, io);
-        to(b(20) + 0.12, 0.5, { dust: 94 }, io);
-        to(b(21) - 0.25, b(22) - b(21) + 0.25, { lid: 90 }, "power3.inOut");
-        to(b(22) - 0.25, b(23) - b(22) + 0.25, { flap: 95 }, "power3.inOut");
-
-        // 5. it lands on the floor and turns: what it holds, and the code on its back
-        to(b(23) + 0.1, b(24) - b(23) - 0.1, { rigY: 0 }, "power2.in");
-        to(b(24), 0.16, { rigY: 0.3 }, "power2.out"); to(b(24) + 0.16, 0.16, { rigY: 0 }, "power2.in");
-        to(b(23) + 0.3, 0.9, { camRigY: 0 }, io);
-        to(b(23) + 0.2, b(24) - b(23), { shadow: 1 }, "none");
-        to(b(24), b(28) - b(24), { az: 0, spin: 85, el: 17, dist: 60, ty: 1.4 }, io);
-        to(b(28), b(31) - b(28), { spin: 96 }, "none");
-        to(b(25), 0.5, { c1: 1 }, "none"); to(b(27) - 0.2, 0.2, { c1: 0 }, "none");
-        to(b(27), 0.5, { c2: 1 }, "none"); to(b(28) + 0.25, 0.2, { c2: 0 }, "none");
-        to(b(28) + 0.1, 0.5, { c3: 1 }, "none"); to(b(30) - 0.1, 0.2, { c3: 0 }, "none");
-        to(b(29) + 0.05, 1.0, { qr: 1 }, "none");
-        to(b(29) + 0.25, 0.5, { c4: 1 }, "none");
-        to(b(31) - 0.05, 0.22, { out: 1 }, "none");
-
-        // 6. the end card: it swings to face front and its sister box is printed beside it
-        to(b(31), 1.75, { spin: 230 }, "power3.inOut");
-        to(b(31), 1.95, { dist: 96, el: 10, tx: -3.5, ty: 6.0, az: -4 }, io);
-        set(b(33) + 0.1, { box2: 0 });
-        to(b(33) + 0.1, 0.1, { head2: 1 }, "none");
-        to(b(33) + 0.1, 1.0, { box2: 15.6 }, "power1.inOut");
-        to(b(33) + 1.05, 0.15, { head2: 0 }, "none");
-        set(b(33) + 1.25, { box2: 1e4 });
-        to(b(33) + 0.4, 0.8, { shadow2: 1 }, "none");
-        to(b(36), END - b(36), { dist: 94 }, "none");
+        // the door opens before the hit
+        to(8.85, 0.5, { door: 1 }, "power1.out"); to(10.0, 0.3, { door: 0 }, "none");
+        // the fall: the blank sheet tumbles, its lines glowing; the cloud hides the moment it takes its print
+        to(T_E, T_F - T_E, { cAz: -14, cEl: 6, cDist: 105 }, "none");
+        to(11.62, 0.38, { mist: 1 }, "power2.in");
+        set(12.0, { lineA: 0, glow: 0 });
+        to(12.05, 0.55, { mist: 0 }, "power2.out");
+        // printed, it steadies, faces us, and folds on the beats
+        to(T_F, 1.95, { cAz: -10, cEl: 5, cDist: 92 }, io);
+        to(13.55, 0.5, { tab: 87 }, io);
+        to(13.8, 1.8, { focus: 1 }, io);
+        to(b(23) - 0.15, b(24) - b(23) + 0.15, { a1: 90 }, "power3.inOut");
+        to(b(24) - 0.15, b(25) - b(24) + 0.15, { a2: 90 }, "power3.inOut");
+        to(b(25) - 0.15, b(26) - b(25) + 0.15, { a3: 90 }, "power3.inOut");
+        to(b(26) - 0.15, 0.6, { bf: 90 }, io);
+        to(b(26) + 0.12, 0.5, { dust: 94 }, io);
+        to(b(27) - 0.25, b(28) - b(27) + 0.25, { lid: 90 }, "power3.inOut");
+        to(b(28) - 0.25, b(29) - b(28) + 0.25, { flap: 95 }, "power3.inOut");
+        to(14.0, 4.6, { spin: Y1 }, io);
+        to(14.0, 3.4, { cAz: -40, cEl: 14, cDist: 84 }, io);
+        // it drops onto the rock under the mountain
+        to(17.4, T_LAND - 17.4, { cAz: -20, cEl: 5, cDist: 76, cTy: 6 }, io);
+        // what it holds
+        to(b(34), 0.5, { c1: 1 }, "none"); to(b(36) - 0.15, 0.2, { c1: 0 }, "none");
+        to(b(36), 0.5, { c2: 1 }, "none"); to(b(38) + 0.2, 0.2, { c2: 0 }, "none");
+        to(b(38) + 0.3, 0.5, { c3: 1 }, "none"); to(b(40) + 0.2, 0.2, { c3: 0 }, "none");
+        to(b(40) + 0.1, b(43) - b(40), { cAz: -92, cEl: 12, cDist: 58, cTy: 4 }, io);
+        to(b(43) + 0.2, 1.1, { qr: 1 }, "none");
+        to(b(43) + 0.45, 0.5, { c4: 1 }, "none");
+        to(b(47) - 0.1, 0.25, { out: 1 }, "none");
+        // the end: the camera steps back; the plane brings the 70 x 36 box
+        to(27.75, 1.6, { cAz: -16, cEl: -5, cDist: 116, cTx: -15, cTy: 10, cFov: 52 }, io);
+        to(29.35, END - 29.35, { cDist: 110 }, "none");
 
         Promise.all(waits).then(function (res) {
-          var T = {}; res.forEach(function (r) { if (r && r[0]) T[r[0]] = r[1]; });
-          buildBox(T); buildLines();
+          var T = {}, planeRoot = null; res.forEach(function (r) { if (!r) return; if (r[0] === "plane") planeRoot = r[1]; else if (r[0]) T[r[0]] = r[1]; });
+          buildBox(T); if (planeRoot) preparePlane(planeRoot); drawLivery();
           var film = gsap.timeline({ paused: true });
           tl.paused(false); film.add(tl, 0);
           film.eventCallback("onUpdate", render);
