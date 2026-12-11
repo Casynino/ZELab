@@ -1,4 +1,4 @@
-# Pepa — delivered to Kilimanjaro (v3)
+# Pepa — delivered to Kilimanjaro (v3, 20 s cut)
 
 36 s, 1080 × 1920, 30 fps, for ZELab. Nino asked (11 Dec 2026): the intro is only the Pepa logo, animated and shining;
 a plane brings the box to the middle of Kilimanjaro, natural places; a real 3D model like Target Express's film; much
@@ -20,7 +20,15 @@ like the /p mockups (open display, booklets inside and beside it); the end says 
   mapping, so the print keeps its colours; fog colour is linear because the buffers are.
 - Type: Sora. No sparkles, no scrolling bands.
 
-## Shots (film seconds; the music is 140 BPM, one beat 0.4288 s, b(n) in index.html)
+## The 20 s cut (Nino, 11 Dec 2026: "make the video 20 sec"; the end card without the slogan)
+The story below is still animated on its 36 s timeline; the film plays an edit of it (EDL in index.html, source beats ->
+film beat): 0–9 (cover, overtake), 13–17 (alongside), 21–25 (door, drop, the blank sheet falls), 33–39 (it folds, fills,
+shuts), 43–49 (lands, opens), 53–57 (booklets, 50 leaves), 61–64 (the code), 72–end (both boxes, end card from 15.46 s).
+Every cut removes whole bars, so the music's grid holds; the bed enters on its bar 21 (36.018 s) so its last hit lands on
+the end card's second shine (18.87 s). Left out: the cloud reveal, "50 booklets", the plane bringing the 70 × 36 box.
+The end card: the mark, the two boxes' names, Distributed exclusively by ZELab, www.zelab.site (no slogan line).
+
+## Shots of the 36 s story (source seconds; the music is 140 BPM, one beat 0.4288 s, b(n) in index.html)
 | s | shot |
 |---|---|
 | 0–2.57 | Cover: the Pepa mark alone over Kibo above the clouds; a light runs across it, it glows on the beat |

@@ -30,7 +30,7 @@
     </div>
 
     <!-- the end card -->
-    <div id="end" class="scene clip" data-start="30.9" data-duration="5.1" data-track-index="2">
+    <div id="end" class="scene clip" data-start="15.464" data-duration="4.536" data-track-index="2">
       <div id="end-sky" class="abs" style="left: 0; top: 0; width: 1080px; height: 900px; background: linear-gradient(180deg, rgba(12,26,56,0.55) 0%, rgba(12,26,56,0.22) 55%, rgba(12,26,56,0) 100%)"></div>
       <div id="end-floor" class="abs" style="left: 0; top: 1250px; width: 1080px; height: 670px; background: linear-gradient(180deg, rgba(20,14,8,0) 0%, rgba(20,14,8,0.55) 40%, rgba(20,14,8,0.75) 100%)"></div>
       <div id="end-halo" class="halo" style="left: 230px; top: 140px; width: 620px; height: 440px; opacity: 0.5"></div>
@@ -38,7 +38,6 @@
         <img src="assets/brand/pepa-logo-reversed.png" alt="Pepa" />
         <div class="shine"><div id="end-band" class="band"></div></div>
       </div>
-      <div id="end-tag" class="tag" style="top: 520px">Natural unrefined rolling papers</div>
       <div id="end-n1" class="abs" style="left: 90px; top: 1410px; width: 360px">
         <div class="name">Pepa Ndogo</div>
         <div class="size">70 × 36</div>
@@ -72,16 +71,15 @@
     tl.to("#cover-mark", { scale: 2.6, y: -170, opacity: 0, filter: "blur(10px)", duration: 0.7, ease: "power2.in" }, 2.573);
     tl.to("#cover-halo, #cover-scrim", { opacity: 0, duration: 0.5, ease: "power1.in" }, 2.573);
 
-    // the end card, on the beats: the mark lands, the light runs across it, then the line, the two boxes' names, and who distributes them
-    tl.fromTo("#end-sky, #end-floor", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.out" }, 30.9);
-    tl.fromTo("#end-mark", { opacity: 0, scale: 0.86, filter: "blur(12px)", transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, 31.301);
-    tl.fromTo("#end-halo", { opacity: 0 }, { opacity: 0.5, duration: 0.6, ease: "power1.out" }, 31.301);
-    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut" }, 31.85);
-    tl.fromTo("#end-tag", { clipPath: "inset(-20% 100% -30% 0)" }, { clipPath: "inset(-20% 0% -30% 0)", duration: 0.5, ease: "power3.out" }, 31.73);
-    tl.fromTo("#end-n1, #end-n2", { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.18, ease: "power2.out" }, 32.26);
-    tl.fromTo("#end-foot", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 33.016);
-    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut", immediateRender: false }, 34.303);
-    tl.set({}, {}, 36);
+    // the end card, on the beats: the mark lands, the light runs across it, then the two boxes' names, and who distributes them
+    tl.fromTo("#end-sky, #end-floor", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.out" }, 15.464);
+    tl.fromTo("#end-mark", { opacity: 0, scale: 0.86, filter: "blur(12px)", transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, 15.865);
+    tl.fromTo("#end-halo", { opacity: 0 }, { opacity: 0.5, duration: 0.6, ease: "power1.out" }, 15.865);
+    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut" }, 16.414);
+    tl.fromTo("#end-n1, #end-n2", { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.18, ease: "power2.out" }, 16.824);
+    tl.fromTo("#end-foot", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 17.580);
+    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut", immediateRender: false }, 18.867);
+    tl.set({}, {}, 20);
 
     window.__timelines = window.__timelines || {};
     window.__timelines["titles"] = tl;

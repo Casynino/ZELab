@@ -17,6 +17,10 @@ Nino's notes on v3 (same day)
   higher. The black tail is now white with the colour mark and the peach sweep.
 - The snow below the plane: rock detail close to the camera, softer snow edge, fewer cut-out patches.
 
+The 20 s cut (same day)
+- Checked with `hyperframes check` (ok) and 18 frames across the cut; then frames from the delivered MP4.
+- Sound: 20.000 s, -14.4 LUFS, -2.1 dBFS peak; measured, not heard.
+
 Kept from v2
 - The fog, Kibo, cloud, landing-place, end-shot and QR fixes (outline + scan line only, label inside the frame).
 
