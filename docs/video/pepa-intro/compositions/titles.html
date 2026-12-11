@@ -1,0 +1,87 @@
+<template>
+  <style>
+    @font-face { font-family: "Sora"; src: url("assets/fonts/sora.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
+    #root { position: absolute; inset: 0; overflow: hidden; color: #f6efe8; font-family: "Sora", sans-serif; --peach: #f2a680; --soft: #aee2f8; }
+    .abs { position: absolute; }
+    .scene { position: absolute; inset: 0; }
+    .shade { position: absolute; left: 0; top: 0; width: 1080px; height: 820px; background: linear-gradient(180deg, rgba(5,6,9,0.78) 0%, rgba(5,6,9,0.5) 55%, rgba(5,6,9,0) 100%); }
+    .word { font-weight: 800; font-size: 124px; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; }
+    .word em { font-style: normal; color: var(--peach); }
+    .sub { font-weight: 500; font-size: 36px; line-height: 1.25; color: rgba(246,239,232,0.82); letter-spacing: -0.01em; white-space: nowrap; }
+    .wipe { display: inline-block; }
+    .tag { font-weight: 600; font-size: 44px; letter-spacing: -0.01em; text-align: center; width: 840px; left: 120px; white-space: nowrap; }
+    .name { font-weight: 700; font-size: 40px; letter-spacing: -0.02em; text-align: center; white-space: nowrap; }
+    .size { font-weight: 500; font-size: 32px; color: var(--peach); text-align: center; white-space: nowrap; }
+  </style>
+  <div id="root" data-composition-id="titles" data-width="1080" data-height="1920">
+    <!-- the cover: on screen from the first frame -->
+    <div id="cover" class="scene clip" data-start="0" data-duration="2.375" data-track-index="0">
+      <div class="shade"></div>
+      <img id="cover-logo" class="abs" src="assets/brand/pepa-logo-reversed.png" alt="Pepa" style="left: 250px; top: 230px; width: 580px" />
+      <div id="cover-tag" class="abs tag" style="top: 612px">Natural unrefined rolling papers</div>
+      <div id="cover-size" class="abs tag" style="top: 678px; font-size: 34px; font-weight: 500; color: var(--peach)" data-var-text="cover-size">Pepa Ndogo Kubwa · 77 × 44</div>
+    </div>
+
+    <!-- one word per shot, on the bar, left-set -->
+    <div id="s1" class="scene clip" data-start="2.375" data-duration="4.62" data-track-index="1">
+      <div class="shade"></div>
+      <div class="abs" style="left: 120px; top: 320px"><div id="s1-w" class="word wipe">One <em>sheet.</em></div></div>
+      <div class="abs" style="left: 124px; top: 470px"><div id="s1-s" class="sub wipe">81 × 126 × 55 mm, cut in one piece</div></div>
+    </div>
+    <div id="s2" class="scene clip" data-start="7.015" data-duration="2.3" data-track-index="1">
+      <div class="shade"></div>
+      <div class="abs" style="left: 120px; top: 320px"><div id="s2-w" class="word wipe">Full <em>colour.</em></div></div>
+      <div class="abs" style="left: 124px; top: 470px"><div id="s2-s" class="sub wipe">The Pepa artwork, wall to wall</div></div>
+    </div>
+    <div id="s3" class="scene clip" data-start="9.335" data-duration="4.6" data-track-index="1">
+      <div class="shade"></div>
+      <div class="abs" style="left: 120px; top: 320px"><div id="s3-w" class="word wipe">Folded <em>shut.</em></div></div>
+      <div class="abs" style="left: 124px; top: 470px"><div id="s3-s" class="sub wipe">Hook bottom, tuck-in lid</div></div>
+    </div>
+
+    <!-- the end card -->
+    <div id="end" class="scene clip" data-start="18.615" data-duration="5.385" data-track-index="2">
+      <div class="shade"></div>
+      <div id="end-floor" class="abs" style="left: 0; top: 1180px; width: 1080px; height: 740px; background: linear-gradient(180deg, rgba(5,6,9,0) 0%, rgba(5,6,9,0.86) 34%, rgba(5,6,9,0.94) 100%)"></div>
+      <img id="end-logo" class="abs" src="assets/brand/pepa-logo-reversed.png" alt="Pepa" style="left: 320px; top: 170px; width: 440px" />
+      <div id="end-tag" class="abs tag" style="top: 470px">Natural unrefined rolling papers</div>
+      <div id="end-n1" class="abs" style="left: 133px; top: 1350px; width: 380px">
+        <div class="name">Pepa Ndogo</div>
+        <div class="size">70 × 36</div>
+      </div>
+      <div id="end-n2" class="abs" style="left: 450px; top: 1350px; width: 440px">
+        <div class="name">Pepa Ndogo Kubwa</div>
+        <div class="size">77 × 44</div>
+      </div>
+      <div id="end-foot" class="abs" style="left: 120px; top: 1540px; width: 840px; display: flex; align-items: center; justify-content: center; gap: 28px">
+        <img src="assets/brand/zelab.svg" alt="ZELab" style="height: 62px; width: auto" />
+        <div style="width: 2px; height: 46px; background: rgba(246,239,232,0.35)"></div>
+        <div style="font-weight: 600; font-size: 38px; letter-spacing: -0.01em" data-var-text="site">www.zelab.site</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    var tl = gsap.timeline({ paused: true });
+    var EASE = "power3.out";
+    // a word is laid down left to right, like the print head; it never moves once it is down
+    function wipe(sel, at, d) { tl.fromTo(sel, { clipPath: "inset(-12% 100% -24% 0)" }, { clipPath: "inset(-12% 0% -24% 0)", duration: d || 0.42, ease: EASE }, at); }
+    function out(sel, at) { tl.to(sel, { opacity: 0, duration: 0.14, ease: "power1.in" }, at); }
+
+    // the cover holds still and leaves on the cut
+    wipe("#s1-w", 2.45); wipe("#s1-s", 2.75, 0.5); out("#s1 .abs", 6.83);
+    wipe("#s2-w", 7.06); wipe("#s2-s", 7.3, 0.5); out("#s2 .abs", 9.15);
+    wipe("#s3-w", 9.4); wipe("#s3-s", 9.7, 0.5); out("#s3 .abs", 13.7);
+    out("#s3 .shade", 13.75);
+
+    // the end card: the mark lands on the bar, then the line, the two boxes' names, the company
+    tl.fromTo("#end .shade, #end-floor", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power1.out" }, 18.615);
+    tl.fromTo("#end-logo", { clipPath: "inset(0 100% 0 0)", scale: 0.94 }, { clipPath: "inset(0 0% 0 0)", scale: 1, duration: 0.6, ease: "expo.out" }, 18.615);
+    wipe("#end-tag", 19.215, 0.5);
+    tl.fromTo("#end-n1, #end-n2", { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.18, ease: "power2.out" }, 20.355);
+    tl.fromTo("#end-foot", { opacity: 0 }, { opacity: 1, duration: 0.45, ease: "power2.out" }, 20.945);
+    tl.set({}, {}, 24);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["titles"] = tl;
+  </script>
+</template>

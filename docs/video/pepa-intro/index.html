@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>Pepa: the box comes together</title>
+    <!--
+      Pepa product intro (ZELab), 24 s, 1080 x 1920, 30 fps. One 3D world driven by one paused GSAP timeline on the
+      music's beats. The real Pepa Ndogo Kubwa 77 x 44 carton, built from the factory print file (15 Nov 2026):
+      every printed panel is the die-line's own artwork, cut at its folds (docs/mockups/extract.py + prep.py), never
+      redrawn. The story: the finished box (the cover) -> a laser cuts the flat die -> the print head lays the artwork
+      -> the walls fold round, the hook bottom and dust flaps close, the lid shuts and tucks -> it lands and turns to
+      show what it holds and the code that opens zelab.site/p2 -> the end card with its 70 x 36 sister box.
+      Units: 1 unit = 1 cm. Die coordinates: origin at the first wall's bottom-left corner, x right, y up.
+      Words live in compositions/titles.html; this file draws the world, the cut lines and the callouts.
+    -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Reflector.js"></script>
+    <style>
+      @font-face { font-family: "Sora"; src: url("assets/fonts/sora.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
+      @font-face { font-family: "Geist Mono"; src: url("assets/fonts/geist-mono-latin.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #07090d; }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #07090d; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-width="1080" data-height="1920" data-start="0" data-duration="24">
+      <canvas id="gl" width="1080" height="1920" style="position: absolute; left: 0; top: 0; width: 1080px; height: 1920px"></canvas>
+      <canvas id="ov" width="1080" height="1920" style="position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; z-index: 2"></canvas>
+      <div id="driver" class="clip" data-start="0" data-duration="24" data-track-index="0" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none"></div>
+      <div id="titles" class="clip" data-composition-id="titles" data-composition-src="compositions/titles.html" data-start="0" data-duration="24" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920" style="position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; z-index: 5"></div>
+      <audio id="music" class="clip" src="assets/audio/pepa-mix.wav" data-start="0" data-duration="24" data-track-index="2" data-volume="1"></audio>
+    </div>
+    <script>
+      (function () {
+        var W = 1080, H = 1920, PI = Math.PI, DEG = PI / 180, END = 24;
+        // the music's beats in film time: ZELab's bed entered at 28.88 s, so its big hit lands on the first frame
+        var BT = [0.055, 0.635, 1.215, 1.795, 2.375, 2.945, 3.535, 4.115, 4.695, 5.275, 5.855, 6.435, 7.015, 7.595, 8.175, 8.755, 9.335, 9.915, 10.495, 11.075, 11.655, 12.235, 12.815, 13.395, 13.975, 14.565, 15.135, 15.715, 16.295, 16.875, 17.455, 18.035, 18.615, 19.215, 19.775, 20.355, 20.945, 21.545, 22.105, 22.685, 23.265];
+        function b(i) { return BT[i]; }
+        var clamp = function (x, a, c) { return Math.max(a, Math.min(c, x)); };
+        var smooth = function (a, c, x) { var t = clamp((x - a) / (c - a), 0, 1); return t * t * (3 - 2 * t); };
+        function C(h) { return new THREE.Color(h).convertSRGBToLinear(); }
+
+        // ── the carton, measured off the die (cm) ────────────────────────────────────────────────────────────────────
+        var WL = 12.598, WS = 8.103, HH = 5.444, LID = 12.603, FL = 3.988;
+        var X1 = WL, X2 = WL + WS, X3 = 2 * WL + WS, X4 = 2 * (WL + WS);
+        var NOTCH_R = 1.29, NOTCH_D = 1.175;
+        // flap outlines, each in its own hinge's frame
+        var DUST_A = [[0, 0], [WL, 0], [WL - 0.068, 0.58], [WL - 0.538, 1.5], [0.05, 1.5], [0, 1.45]];
+        var DUST_B = [[0, 0], [WL, 0], [WL, 1.45], [WL - 0.05, 1.5], [0.538, 1.5], [0.068, 0.58]];
+        var TAB = [[0, 0], [0, HH], [-1.52, HH - 0.37], [-1.52, 0.45]];
+        var BOT_L = [[0.075, 0], [12.575, 0], [12.5, -0.475], [8.55, -4.025], [6.3, -4.025], [5.5, -5.15], [0.125, -5.15]];
+        var BOT_S = [[0.05, 0], [8.1, 0], [8.025, -0.175], [4.1, -3.975], [0.35, -3.975]];
+
+        // ── renderer, scene, camera ──────────────────────────────────────────────────────────────────────────────────
+        var renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("gl"), antialias: true, preserveDrawingBuffer: true });
+        renderer.setSize(W, H, false); renderer.setPixelRatio(1);
+        renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.NoToneMapping;
+        var scene = new THREE.Scene(); scene.background = new THREE.Color(0x07090c);
+        var camera = new THREE.PerspectiveCamera(30, W / H, 0.5, 3000); scene.add(camera);
+
+        // a dark studio with three soft strips: the box's highlights come from these as it turns
+        (function () {
+          var c = document.createElement("canvas"); c.width = 1024; c.height = 512; var x = c.getContext("2d");
+          var g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, "#15181e"); g.addColorStop(0.5, "#0a0c10"); g.addColorStop(1, "#040506");
+          x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+          x.filter = "blur(14px)";
+          x.fillStyle = "rgba(255,250,244,0.95)"; x.fillRect(420, 18, 220, 70);
+          x.fillStyle = "rgba(255,226,204,0.75)"; x.fillRect(150, 130, 46, 210);
+          x.fillStyle = "rgba(190,232,255,0.7)"; x.fillRect(820, 140, 40, 190);
+          x.filter = "none";
+          var t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
+          var pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose();
+        })();
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2420, 0.3));
+        var key = new THREE.DirectionalLight(0xfff4ea, 0.85); key.position.set(-30, 55, 45); scene.add(key);
+        var fill = new THREE.DirectionalLight(0xffffff, 0.25); fill.position.set(40, 20, 50); scene.add(fill);
+        var rim = new THREE.DirectionalLight(0x9fdcff, 0.55); rim.position.set(45, 30, -55); scene.add(rim);
+
+        // the bay's far wall: a dark cylinder with a low haze, so the floor meets it with no seam
+        var HAZE = 0x14171d;
+        (function () {
+          var c = document.createElement("canvas"); c.width = 4; c.height = 512; var x = c.getContext("2d");
+          var g = x.createLinearGradient(0, 512, 0, 0); g.addColorStop(0, "#14171d"); g.addColorStop(0.08, "#101318"); g.addColorStop(0.35, "#0a0c10"); g.addColorStop(1, "#07090c");
+          x.fillStyle = g; x.fillRect(0, 0, 4, 512);
+          var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+          var m = new THREE.Mesh(new THREE.CylinderGeometry(300, 300, 420, 64, 1, true), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, toneMapped: false, depthWrite: false }));
+          m.position.y = 200; m.renderOrder = -1; scene.add(m);
+        })();
+
+        // the fabrication floor: a dark mirror with a faint measuring grid
+        var floorU = { uGrid: { value: 1 } };
+        var floor = new THREE.Reflector(new THREE.PlaneGeometry(700, 700), {
+          textureWidth: 540, textureHeight: 960, clipBias: 0.003, color: 0xffffff,
+          shader: {
+            uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uGrid: { value: 1 }, uFar: { value: new THREE.Vector3() } },
+            vertexShader: "uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv = textureMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+            fragmentShader: [
+              "uniform vec3 color; uniform sampler2D tDiffuse; uniform float uGrid; uniform vec3 uFar; varying vec4 vUv; varying vec3 vW;",
+              "float gl1(vec2 p, float s, float w){ vec2 q = p / s; vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q); return 1.0 - min(min(g.x, g.y) / w, 1.0); }",
+              "void main(){",
+              "  vec2 uv = vUv.xy / vUv.w; vec3 r = vec3(0.0);",
+              "  for (int i = 0; i < 5; i++) { float k = float(i) - 2.0; r += texture2D(tDiffuse, uv + vec2(k * 0.0005, k * 0.0016)).rgb; } r /= 5.0;",
+              "  float d = length(vW.xz); float near = exp(-d * 0.02);",
+              "  vec3 c = vec3(0.006, 0.007, 0.009) + r * (0.07 + 0.17 * near);",
+              "  float g = gl1(vW.xz, 2.0, 1.0) * 0.35 + gl1(vW.xz, 10.0, 1.3) * 0.75;",
+              "  c += vec3(0.16, 0.48, 0.66) * g * uGrid * 0.05 * smoothstep(110.0, 8.0, d);",
+              "  c = mix(c, uFar, smoothstep(50.0, 290.0, d));",
+              "  gl_FragColor = vec4(pow(max(c, 0.0), vec3(0.4545)), 1.0);",
+              "}",
+            ].join("\n"),
+          },
+        });
+        floor.material.uniforms.uGrid = floorU.uGrid;
+        floor.material.uniforms.uFar.value.set(Math.pow(0x14 / 255, 2.2), Math.pow(0x17 / 255, 2.2), Math.pow(0x1d / 255, 2.2));
+        floor.rotation.x = -PI / 2; floor.position.y = -0.01; scene.add(floor);
+
+        // ── the print: every box material appears only where the print head has passed ──────────────────────────────
+        var U = { uPrintX: { value: 1e4 }, uHead: { value: 0 }, uHeadCol: { value: C(0x6fdcff) } };
+        var U2 = { uPrintX: { value: 1e4 }, uHead: { value: 0 }, uHeadCol: { value: C(0x6fdcff) } }; // the 70 x 36 box, printed upward
+        function printable(m, u, axis) {
+          m.onBeforeCompile = function (sh) {
+            sh.uniforms.uPrintX = u.uPrintX; sh.uniforms.uHead = u.uHead; sh.uniforms.uHeadCol = u.uHeadCol;
+            sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP;")
+              .replace("#include <project_vertex>", "#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+            sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWP; uniform float uPrintX; uniform float uHead; uniform vec3 uHeadCol;")
+              .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nfloat pc = vWP." + axis + "; if (pc > uPrintX) discard;")
+              .replace("#include <dithering_fragment>", "#include <dithering_fragment>\nfloat hd = uPrintX - pc; gl_FragColor.rgb += uHeadCol * uHead * (exp(-hd * hd * 5.0) * 0.9 + exp(-hd * 0.8) * 0.10);");
+          };
+          m.customProgramCacheKey = function () { return "print-" + axis + (u === U ? "a" : "b"); };
+          return m;
+        }
+        var backMat = printable(new THREE.MeshStandardMaterial({ color: C(0xcfc6bb), roughness: 0.9, side: THREE.BackSide, envMapIntensity: 0.2 }), U, "x");
+        var boardMat = printable(new THREE.MeshStandardMaterial({ color: C(0xe2d9ce), roughness: 0.85, envMapIntensity: 0.2 }), U, "x");
+        function artMat(t, u, axis) { return printable(new THREE.MeshStandardMaterial({ map: t, roughness: 0.38, metalness: 0, envMapIntensity: 0.35 }), u || U, axis || "x"); }
+
+        function shapeOf(pts) { var s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]); s.closePath(); return s; }
+        function uvRect(geo, x0, y0, x1, y1, flip) {
+          var p = geo.attributes.position, uv = geo.attributes.uv;
+          for (var i = 0; i < p.count; i++) { var u = (p.getX(i) - x0) / (x1 - x0), v = (p.getY(i) - y0) / (y1 - y0); if (flip) { u = 1 - u; v = 1 - v; } uv.setXY(i, u, v); }
+          uv.needsUpdate = true; return geo;
+        }
+        function hinge(parent, x, y) { var g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g); return g; }
+        function panel(parent, geo, mat) { var f = new THREE.Mesh(geo, mat), k = new THREE.Mesh(geo, backMat); parent.add(f); parent.add(k); return f; }
+
+        // ── the rig: the box turns about its own centre ──────────────────────────────────────────────────────────────
+        var rig = new THREE.Group(); scene.add(rig);
+        var inner = new THREE.Group(); inner.position.set(-WL / 2, 0, WS / 2); rig.add(inner);
+        var w0, h1, h2, h3, hTab, hDA, hDB, hB, hLid, hFl, box2;
+        function buildBox(T) {
+          w0 = new THREE.Group(); inner.add(w0);
+          panel(w0, uvRect(new THREE.ShapeGeometry(shapeOf([[0, 0], [WL, 0], [WL, HH], [0, HH]])), 0, 0, WL, HH), artMat(T.left));
+          hTab = hinge(w0, 0, 0); panel(hTab, new THREE.ShapeGeometry(shapeOf(TAB)), boardMat);
+          hDA = hinge(w0, 0, HH); panel(hDA, uvRect(new THREE.ShapeGeometry(shapeOf(DUST_A)), 0, 0, WL, 1.5), artMat(T.dustA));
+          hB = [hinge(w0, 0, 0)]; panel(hB[0], new THREE.ShapeGeometry(shapeOf(BOT_L)), boardMat);
+          h1 = hinge(w0, X1, 0);
+          var ns = new THREE.Shape(); ns.moveTo(0, 0); ns.lineTo(WS, 0); ns.lineTo(WS, HH); ns.lineTo(WS / 2 + NOTCH_R, HH);
+          ns.absellipse(WS / 2, HH, NOTCH_R, NOTCH_D, 0, PI, true); ns.lineTo(0, HH); ns.closePath();
+          panel(h1, uvRect(new THREE.ShapeGeometry(ns, 24), 0, 0, WS, HH), artMat(T.front));
+          hB.push(hinge(h1, 0, 0)); panel(hB[1], new THREE.ShapeGeometry(shapeOf(BOT_S)), boardMat);
+          h2 = hinge(h1, WS, 0);
+          panel(h2, uvRect(new THREE.ShapeGeometry(shapeOf([[0, 0], [WL, 0], [WL, HH], [0, HH]])), 0, 0, WL, HH), artMat(T.right));
+          hDB = hinge(h2, 0, HH); panel(hDB, uvRect(new THREE.ShapeGeometry(shapeOf(DUST_B)), 0, 0, WL, 1.5), artMat(T.dustB));
+          hB.push(hinge(h2, 0, 0)); panel(hB[2], new THREE.ShapeGeometry(shapeOf(BOT_L)), boardMat);
+          h3 = hinge(h2, WL, 0);
+          panel(h3, uvRect(new THREE.ShapeGeometry(shapeOf([[0, 0], [WS, 0], [WS, HH], [0, HH]])), 0, 0, WS, HH), artMat(T.back));
+          hB.push(hinge(h3, 0, 0)); panel(hB[3], new THREE.ShapeGeometry(shapeOf(BOT_S)), boardMat);
+          // the lid prints upside down on the sheet, as a lid hinged at the back does
+          hLid = hinge(h3, 0, HH); panel(hLid, uvRect(new THREE.ShapeGeometry(shapeOf([[0, 0], [WS, 0], [WS, LID], [0, LID]])), 0, 0, WS, LID, true), artMat(T.lid));
+          var fs = new THREE.Shape(), r = 0.55; fs.moveTo(0, 0); fs.lineTo(WS, 0); fs.lineTo(WS, FL - r); fs.quadraticCurveTo(WS, FL, WS - r, FL); fs.lineTo(r, FL); fs.quadraticCurveTo(0, FL, 0, FL - r); fs.closePath();
+          hFl = hinge(hLid, 0, LID); panel(hFl, uvRect(new THREE.ShapeGeometry(fs, 8), 0, 0, WS, FL, true), artMat(T.flap));
+
+          // Pepa Ndogo 70 x 36, the sister box (74 x 155 x 48 mm), for the end card
+          var m2 = [T.n70r, T.n70l, T.n70t, T.n70b, T.n70f, T.n70k].map(function (t) { return artMat(t, U2, "y"); });
+          box2 = new THREE.Mesh(new THREE.BoxGeometry(7.4, 15.5, 4.8), m2);
+          box2.position.set(-10.5, 7.75, -12); box2.rotation.y = 24 * DEG; scene.add(box2);
+        }
+
+        // the contact shadow under the box once it stands on the floor
+        var shadow = (function () {
+          var c = document.createElement("canvas"); c.width = c.height = 256; var x = c.getContext("2d");
+          var g = x.createRadialGradient(128, 128, 10, 128, 128, 128); g.addColorStop(0, "rgba(0,0,0,0.85)"); g.addColorStop(0.55, "rgba(0,0,0,0.45)"); g.addColorStop(1, "rgba(0,0,0,0)");
+          x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+          var m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0 }));
+          m.rotation.x = -PI / 2; m.scale.set(WL + 5, WS + 5, 1); m.renderOrder = 2; rig.add(m); return m;
+        })();
+        var shadow2 = shadow.clone(); shadow2.material = shadow.material.clone(); shadow2.scale.set(11, 9, 1); shadow2.position.set(-10.5, 0.02, -12); shadow2.rotation.z = 24 * DEG; scene.add(shadow2);
+
+        // ── the laser: the die's outline as a glowing cut that grows along its path ──────────────────────────────────
+        function glowTex(stops) {
+          var c = document.createElement("canvas"); c.width = c.height = 128; var x = c.getContext("2d");
+          var g = x.createRadialGradient(64, 64, 0, 64, 64, 64); stops.forEach(function (s) { g.addColorStop(s[0], s[1]); }); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+          return new THREE.CanvasTexture(c);
+        }
+        var lineCol = C(0x6fdcff).multiplyScalar(1.7);
+        function ribbon(paths, width, dash) {
+          // paths: arrays of [x, y] in die coordinates, split into short pieces so the draw range can grow smoothly
+          var pos = [], lens = [], L = 0, pts = [];
+          paths.forEach(function (path) {
+            for (var i = 0; i < path.length - 1; i++) {
+              var a = path[i], c = path[i + 1], dx = c[0] - a[0], dy = c[1] - a[1], len = Math.hypot(dx, dy); if (!len) continue;
+              var n = Math.max(1, Math.ceil(len / 0.2)), nx = -dy / len * width / 2, ny = dx / len * width / 2;
+              for (var k = 0; k < n; k++) {
+                var f0 = k / n, f1 = (k + 1) / n;
+                if (dash && ((L + len * f0) % dash[0]) > dash[1]) continue;
+                var x0 = a[0] + dx * f0, y0 = a[1] + dy * f0, x1 = a[0] + dx * f1, y1 = a[1] + dy * f1;
+                pos.push(x0 - nx, y0 - ny, 0, x1 - nx, y1 - ny, 0, x1 + nx, y1 + ny, 0, x0 - nx, y0 - ny, 0, x1 + nx, y1 + ny, 0, x0 + nx, y0 + ny, 0);
+                lens.push(L + len * f1); pts.push([x1, y1]);
+              }
+              L += len;
+            }
+          });
+          var g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+          var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: lineCol, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+          m.position.z = 0.04; m.renderOrder = 4; m.frustumCulled = false; inner.add(m);
+          return { mesh: m, lens: lens, pts: pts, total: L };
+        }
+        function grow(r, p) {
+          var target = r.total * clamp(p, 0, 1), n = 0; while (n < r.lens.length && r.lens[n] <= target + 1e-6) n++;
+          r.mesh.geometry.setDrawRange(0, n * 6); r.mesh.visible = n > 0;
+          return n > 0 ? r.pts[n - 1] : null;
+        }
+        function arc(cx, cy, rx, ry, a0, a1, n) { var o = []; for (var i = 0; i <= n; i++) { var a = a0 + (a1 - a0) * i / n; o.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } return o; }
+        function off(pts, dx, dy) { return pts.map(function (p) { return [p[0] + dx, p[1] + dy]; }); }
+        // the outline, walked once round the sheet from the glue tab
+        var CUT = [[0, 0], [-1.52, 0.45], [-1.52, HH - 0.37], [0, HH]]
+          .concat(off([[0, 1.45], [0.05, 1.5], [WL - 0.538, 1.5], [WL - 0.068, 0.58], [WL, 0]], 0, HH))
+          .concat([[X1 + WS / 2 - NOTCH_R, HH]]).concat(arc(X1 + WS / 2, HH, NOTCH_R, NOTCH_D, PI, 2 * PI, 18)).concat([[X2, HH]])
+          .concat(off([[0.068, 0.58], [0.538, 1.5], [WL - 0.05, 1.5], [WL, 1.45]], X2, HH))
+          .concat([[X3, HH + LID], [X3, HH + LID + FL - 0.55]]).concat(arc(X3 + 0.55, HH + LID + FL - 0.55, 0.55, 0.55, PI, PI / 2, 6))
+          .concat(arc(X4 - 0.55, HH + LID + FL - 0.55, 0.55, 0.55, PI / 2, 0, 6)).concat([[X4, 0]])
+          .concat(off(BOT_S.slice().reverse(), X3, 0))
+          .concat(off(BOT_L.slice().reverse(), X2, 0))
+          .concat(off(BOT_S.slice().reverse(), X1, 0))
+          .concat(off(BOT_L.slice().reverse(), 0, 0)).concat([[0, 0]]);
+        var FOLDS = [
+          [[0, 0], [0, HH]], [[X1, 0], [X1, HH]], [[X2, 0], [X2, HH]], [[X3, 0], [X3, HH]],
+          [[0, HH], [X1, HH]], [[X2, HH], [X3, HH]], [[X3, HH], [X4, HH]], [[X3, HH + LID], [X4, HH + LID]],
+          [[0, 0], [X4, 0]], [[X3, HH], [X3, HH + 1.45]],
+        ];
+        var cutR, foldR, headA, headB, printBar, printGlow, scanBar2;
+        function buildLines() {
+          cutR = ribbon([CUT], 0.085);
+          foldR = ribbon(FOLDS, 0.05, [0.5, 0.3]);
+          headA = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex([[0, "rgba(255,255,255,1)"], [0.18, "rgba(170,236,255,0.9)"], [0.5, "rgba(80,200,255,0.25)"], [1, "rgba(60,180,255,0)"]]), color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true }));
+          headA.scale.set(2.6, 2.6, 1); headA.renderOrder = 6; inner.add(headA);
+          headB = new THREE.Sprite(headA.material.clone()); headB.scale.set(7, 7, 1); headB.material.opacity = 0.35; headB.renderOrder = 6; inner.add(headB);
+          var bc = document.createElement("canvas"); bc.width = 64; bc.height = 4; var bx = bc.getContext("2d");
+          var g = bx.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, "rgba(111,220,255,0)"); g.addColorStop(0.5, "rgba(230,250,255,1)"); g.addColorStop(1, "rgba(111,220,255,0)"); bx.fillStyle = g; bx.fillRect(0, 0, 64, 4);
+          var bt = new THREE.CanvasTexture(bc);
+          printBar = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 30), new THREE.MeshBasicMaterial({ map: bt, color: C(0xbff0ff).multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+          printBar.renderOrder = 7; inner.add(printBar);
+          printGlow = new THREE.Mesh(new THREE.PlaneGeometry(5, 30), new THREE.MeshBasicMaterial({ map: bt, color: C(0x5fd0ff), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+          printGlow.renderOrder = 7; inner.add(printGlow);
+          var vc = document.createElement("canvas"); vc.width = 4; vc.height = 64; var vx = vc.getContext("2d");
+          var vg = vx.createLinearGradient(0, 0, 0, 64); vg.addColorStop(0, "rgba(111,220,255,0)"); vg.addColorStop(0.5, "rgba(230,250,255,1)"); vg.addColorStop(1, "rgba(111,220,255,0)"); vx.fillStyle = vg; vx.fillRect(0, 0, 4, 64);
+          scanBar2 = new THREE.Mesh(new THREE.PlaneGeometry(11, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(vc), color: C(0xbff0ff).multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+          scanBar2.renderOrder = 7; scene.add(scanBar2);
+        }
+
+        // ── the state the timeline drives ────────────────────────────────────────────────────────────────────────────
+        // the cover: the finished box, the notch wall front-left and a long wall front-right
+        var S = {
+          t: 0, tab: 87, a1: 90, a2: 90, a3: 90, bf: 90, dust: 94, lid: 90, flap: 95,
+          rigY: 0, camRigY: 0, spin: -136, az: 0, el: 15, dist: 64, focus: 1, tx: 0, ty: 3.2, tz: 0,
+          printX: 1e4, head: 0, lineA: 0, cut: 1, folds: 0, dims: 0, dimsA: 1, shadow: 1,
+          c1: 0, c2: 0, c3: 0, c4: 0, qr: 0, out: 0, box2: -1e4, head2: 0, shadow2: 0,
+        };
+        var vA = new THREE.Vector3(), vB = new THREE.Vector3(), tgt = new THREE.Vector3();
+        var DIE_C = [19.94, 8.44];
+
+        function render() {
+          if (!w0) return;
+          hTab.rotation.y = -S.tab * DEG;
+          hDA.rotation.x = -S.dust * DEG; hDB.rotation.x = -S.dust * DEG;
+          for (var i = 0; i < 4; i++) hB[i].rotation.x = S.bf * DEG * (1 + [0, 0.017, 0.011, 0.023][i]);
+          h1.rotation.y = S.a1 * DEG; h2.rotation.y = S.a2 * DEG; h3.rotation.y = S.a3 * DEG;
+          hLid.rotation.x = -S.lid * DEG; hFl.rotation.x = -S.flap * DEG;
+          rig.position.y = S.rigY; rig.rotation.y = S.spin * DEG;
+          scene.updateMatrixWorld(true);
+
+          // camera: from the flat sheet's centre to the box's centre
+          vA.set(DIE_C[0], DIE_C[1], 0); inner.localToWorld(vA);
+          vB.set(WL / 2, HH / 2, -WS / 2); inner.localToWorld(vB);
+          tgt.lerpVectors(vA, vB, S.focus); tgt.x += S.tx; tgt.y += S.ty + (S.camRigY - S.rigY); tgt.z += S.tz;
+          var az = S.az * DEG, el = S.el * DEG;
+          camera.position.set(tgt.x + S.dist * Math.sin(az) * Math.cos(el), tgt.y + S.dist * Math.sin(el), tgt.z + S.dist * Math.cos(az) * Math.cos(el));
+          camera.lookAt(tgt);
+
+          // the print head runs in world x; while the sheet is flat and square to the world, inner x = world x + WL / 2
+          U.uPrintX.value = S.printX; U.uHead.value = S.head;
+          var px = S.printX + WL / 2;
+          printBar.visible = printGlow.visible = S.head > 0.001;
+          printBar.position.set(px, DIE_C[1], 0.12); printGlow.position.set(px, DIE_C[1], 0.1);
+          printBar.material.opacity = S.head; printGlow.material.opacity = 0.35 * S.head;
+          U2.uPrintX.value = S.box2; U2.uHead.value = S.head2;
+          scanBar2.visible = S.head2 > 0.001; scanBar2.position.set(box2.position.x, S.box2, box2.position.z + 3); scanBar2.material.opacity = S.head2;
+          scanBar2.quaternion.copy(camera.quaternion);
+
+          // the cut
+          cutR.mesh.material.opacity = S.lineA; foldR.mesh.material.opacity = S.lineA * 0.8;
+          var hp = grow(cutR, S.cut); grow(foldR, S.folds);
+          var cutting = S.cut > 0.0005 && S.cut < 0.9995 && S.lineA > 0;
+          headA.visible = headB.visible = cutting && !!hp;
+          if (hp) { headA.position.set(hp[0], hp[1], 0.08); headB.position.copy(headA.position); }
+
+          shadow.position.y = 0.02 - S.rigY; shadow.material.opacity = S.shadow * 0.75 * clamp(1 - S.rigY / 6, 0, 1);
+          shadow2.material.opacity = S.shadow2 * 0.7;
+
+          renderer.render(scene, camera);
+          drawOverlay();
+        }
+
+        // ── the overlay: the die's measurements, the callouts, the code being read ───────────────────────────────────
+        var ov = document.getElementById("ov"), ox = ov.getContext("2d");
+        var pv = new THREE.Vector3();
+        function proj(obj, x, y) { pv.set(x, y, 0.02); obj.localToWorld(pv); pv.project(camera); return [(pv.x + 1) * W / 2, (1 - pv.y) * H / 2]; }
+        var CY = "rgba(111,220,255,", INK = "#f6efe8";
+        function dimLine(a, c, label, p, vertical) {
+          if (p <= 0) return;
+          var mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2, e = smooth(0, 0.6, p);
+          var ax = mx + (a[0] - mx) * e, ay = my + (a[1] - my) * e, cx = mx + (c[0] - mx) * e, cy = my + (c[1] - my) * e;
+          ox.globalAlpha = Math.min(1, p * 3) * S.dimsA;
+          ox.strokeStyle = CY + "0.95)"; ox.lineWidth = 2.5; ox.beginPath(); ox.moveTo(ax, ay); ox.lineTo(cx, cy); ox.stroke();
+          var nx = vertical ? 12 : 0, ny = vertical ? 0 : 12;
+          ox.beginPath(); ox.moveTo(ax - nx, ay - ny); ox.lineTo(ax + nx, ay + ny); ox.moveTo(cx - nx, cy - ny); ox.lineTo(cx + nx, cy + ny); ox.stroke();
+          ox.globalAlpha *= smooth(0.35, 1, p); ox.fillStyle = INK; ox.font = "600 32px 'Geist Mono'"; ox.textBaseline = "middle";
+          if (vertical) { ox.save(); ox.translate(mx + 30, my); ox.rotate(-PI / 2); ox.textAlign = "center"; ox.fillText(label, 0, 0); ox.restore(); }
+          else { ox.textAlign = "center"; ox.fillText(label, mx, my - 30); }
+          ox.globalAlpha = 1;
+        }
+        function callout(A, bx, by, text, sub, p) {
+          if (p <= 0.001) return;
+          var lp = smooth(0, 0.5, p), tp = smooth(0.3, 1, p), al = clamp(p * 5, 0, 1);
+          ox.font = "700 46px Sora"; var w1 = ox.measureText(text).width; ox.font = "500 30px Sora"; var w2 = sub ? ox.measureText(sub).width : 0; var wd = Math.max(w1, w2);
+          var left = A[0] > bx + wd / 2, kx = left ? bx + wd + 22 : bx - 22, ky = by + 30;
+          ox.globalAlpha = al;
+          ox.fillStyle = "#eafcff"; ox.beginPath(); ox.arc(A[0], A[1], 7, 0, 2 * PI); ox.fill();
+          ox.strokeStyle = CY + "0.9)"; ox.lineWidth = 2.5; ox.beginPath(); ox.arc(A[0], A[1], 15 + 10 * (1 - lp), 0, 2 * PI); ox.stroke();
+          ox.beginPath(); ox.moveTo(A[0], A[1]); ox.lineTo(A[0] + (kx - A[0]) * lp, A[1] + (ky - A[1]) * lp); ox.stroke();
+          ox.save(); ox.beginPath(); ox.rect(bx - 6, by - 10, (wd + 12) * tp, 120); ox.clip();
+          ox.textBaseline = "alphabetic"; ox.textAlign = "left";
+          ox.fillStyle = INK; ox.font = "700 46px Sora"; ox.fillText(text, bx, by + 44);
+          if (sub) { ox.fillStyle = "rgba(170,226,248,0.92)"; ox.font = "500 30px Sora"; ox.fillText(sub, bx, by + 88); }
+          ox.restore(); ox.globalAlpha = 1;
+        }
+        function vignette() {
+          var g = ox.createRadialGradient(W / 2, H * 0.52, H * 0.28, W / 2, H * 0.52, H * 0.78);
+          g.addColorStop(0, "rgba(3,4,6,0)"); g.addColorStop(1, "rgba(3,4,6,0.6)"); ox.fillStyle = g; ox.fillRect(0, 0, W, H);
+        }
+        function drawOverlay() {
+          ox.clearRect(0, 0, W, H);
+          vignette();
+          // the die's real sizes, while it lies flat
+          if (S.dims > 0 && S.dimsA > 0) {
+            dimLine(proj(w0, 0, HH + 2.6), proj(w0, WL, HH + 2.6), "126 mm", clamp(S.dims * 3, 0, 1));
+            dimLine(proj(w0, X1, HH + 2.0), proj(w0, X2, HH + 2.0), "81 mm", clamp(S.dims * 3 - 1, 0, 1));
+            dimLine(proj(w0, X4 + 1.3, 0), proj(w0, X4 + 1.3, HH), "55 mm", clamp(S.dims * 3 - 2, 0, 1), true);
+          }
+          var fade = 1 - S.out;
+          // what the box holds, pointed at where the box says it
+          if (S.c1 > 0) callout(proj(w0, 1.26, HH - 0.925), 120, 1430, "50 booklets", "in every box", S.c1 * fade);
+          if (S.c2 > 0) callout(proj(hLid, 7.29, 1.147), 560, 560, "50 leaves", "in every booklet", S.c2 * fade);
+          if (S.c3 > 0) callout(proj(h3, 3.54, HH - 1.275), 120, 1430, "Slow burn", "natural, unrefined", S.c3 * fade);
+          if (S.qr > 0) {
+            var q = [proj(h3, 6.05, HH - 0.275), proj(h3, 7.675, HH - 0.275), proj(h3, 7.675, HH - 1.875), proj(h3, 6.05, HH - 1.875)];
+            var qa = clamp(S.qr * 6, 0, 1) * clamp((1 - S.qr) * 8, 0, 1) * fade, s = clamp(S.qr * 1.15, 0, 1);
+            ox.save(); ox.beginPath(); ox.moveTo(q[0][0], q[0][1]); for (var i = 1; i < 4; i++) ox.lineTo(q[i][0], q[i][1]); ox.closePath();
+            ox.globalAlpha = qa; ox.strokeStyle = CY + "0.95)"; ox.lineWidth = 3; ox.stroke(); ox.clip();
+            var l0 = [q[0][0] + (q[3][0] - q[0][0]) * s, q[0][1] + (q[3][1] - q[0][1]) * s], l1 = [q[1][0] + (q[2][0] - q[1][0]) * s, q[1][1] + (q[2][1] - q[1][1]) * s];
+            ox.fillStyle = CY + "0.16)"; ox.fill();
+            ox.strokeStyle = "rgba(235,252,255,1)"; ox.lineWidth = 4; ox.shadowColor = CY + "1)"; ox.shadowBlur = 18; ox.beginPath(); ox.moveTo(l0[0], l0[1]); ox.lineTo(l1[0], l1[1]); ox.stroke();
+            ox.restore();
+          }
+          if (S.c4 > 0) callout(proj(h3, 6.86, HH - 1.075), 590, 1430, "Scan the code", "zelab.site/p2", S.c4 * fade);
+        }
+
+        // ── loading ──────────────────────────────────────────────────────────────────────────────────────────────────
+        var loader = new THREE.TextureLoader();
+        function tex(key, src) {
+          return new Promise(function (res) {
+            loader.load(src, function (t) { t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; res([key, t]); }, undefined, function () { console.error("[pepa] missing", src); res([key, null]); });
+          });
+        }
+        var FILES = { left: "n77_left", front: "n77_front", right: "n77_right", back: "n77_back", lid: "n77_lid", flap: "n77_flap", dustA: "n77_dustA", dustB: "n77_dustB",
+          n70f: "n70_front", n70k: "n70_back", n70l: "n70_left", n70r: "n70_right", n70t: "n70_top", n70b: "n70_bottom" };
+        var waits = Object.keys(FILES).map(function (k) { return tex(k, "assets/box/" + FILES[k] + ".png"); });
+        if (document.fonts && document.fonts.load) ["500 30px Sora", "600 32px Sora", "700 46px Sora", "600 32px 'Geist Mono'"].forEach(function (f) { waits.push(document.fonts.load(f)); });
+
+        // ── the film ─────────────────────────────────────────────────────────────────────────────────────────────────
+        var tl = gsap.timeline({ paused: true, defaults: { lazy: false } });
+        var io = "power2.inOut";
+        function set(at, o) { o.duration = 0.001; tl.to(S, o, at); }
+        function to(at, d, o, ease) { o.duration = d; o.ease = ease || io; tl.to(S, o, at); }
+        tl.to(S, { t: END, duration: END, ease: "none" }, 0);
+
+        // 1. the cover: the finished box turns a little under its name
+        to(0, b(4) - 0.01, { spin: -124, dist: 62 }, "none");
+
+        // 2. one sheet: on the bar, the sheet stands flat and a laser cuts its outline
+        set(b(4), { tab: 0, a1: 0, a2: 0, a3: 0, bf: 0, dust: 0, lid: 0, flap: 0, rigY: 9, camRigY: 9, spin: 0, az: -8, el: 4, dist: 176, focus: 0, ty: 1.2, printX: -1e4, lineA: 1, cut: 0, folds: 0, shadow: 0 });
+        to(b(4), b(12) - b(4), { dist: 164, az: -5 }, "none");
+        to(b(4) + 0.08, 3.1, { cut: 1 }, "sine.inOut");
+        to(5.3, 0.8, { folds: 1 }, "none");
+        to(b(10), 0.95, { dims: 1 }, "none");
+        to(b(12) - 0.2, 0.18, { dimsA: 0 }, "power1.in");
+
+        // 3. the print head lays the artwork from end to end
+        set(b(12) - 0.06, { printX: -8.6 });
+        to(b(12) - 0.06, 0.12, { head: 1 }, "none");
+        to(b(12), 1.85, { printX: 35.6 }, "power1.inOut");
+        to(b(12) + 1.8, 0.16, { head: 0 }, "none");
+        set(b(12) + 1.97, { printX: 1e4 });
+        to(b(12) + 1.3, 0.9, { lineA: 0 }, "power1.in");
+
+        // 4. folded: the walls wrap round on the beats, the bottom locks, the dust flaps and the lid close, the lid tucks
+        to(b(16), 3.9, { az: 32, el: 20 }, io);
+        to(b(16), 4.1, { dist: 88 }, io);
+        to(b(16) + 0.05, 2.5, { focus: 1, ty: 5.6 }, io);
+        to(b(16) + 0.1, 0.55, { tab: 87 }, io);
+        to(b(17) - 0.15, b(18) - b(17) + 0.15, { a1: 90 }, "power3.inOut");
+        to(b(18) - 0.15, b(19) - b(18) + 0.15, { a2: 90 }, "power3.inOut");
+        to(b(19) - 0.15, b(20) - b(19) + 0.15, { a3: 90 }, "power3.inOut");
+        to(b(20) - 0.15, 0.6, { bf: 90 }, io);
+        to(b(20) + 0.12, 0.5, { dust: 94 }, io);
+        to(b(21) - 0.25, b(22) - b(21) + 0.25, { lid: 90 }, "power3.inOut");
+        to(b(22) - 0.25, b(23) - b(22) + 0.25, { flap: 95 }, "power3.inOut");
+
+        // 5. it lands on the floor and turns: what it holds, and the code on its back
+        to(b(23) + 0.1, b(24) - b(23) - 0.1, { rigY: 0 }, "power2.in");
+        to(b(24), 0.16, { rigY: 0.3 }, "power2.out"); to(b(24) + 0.16, 0.16, { rigY: 0 }, "power2.in");
+        to(b(23) + 0.3, 0.9, { camRigY: 0 }, io);
+        to(b(23) + 0.2, b(24) - b(23), { shadow: 1 }, "none");
+        to(b(24), b(28) - b(24), { az: 0, spin: 85, el: 17, dist: 60, ty: 1.4 }, io);
+        to(b(28), b(31) - b(28), { spin: 96 }, "none");
+        to(b(25), 0.5, { c1: 1 }, "none"); to(b(27) - 0.2, 0.2, { c1: 0 }, "none");
+        to(b(27), 0.5, { c2: 1 }, "none"); to(b(28) + 0.25, 0.2, { c2: 0 }, "none");
+        to(b(28) + 0.1, 0.5, { c3: 1 }, "none"); to(b(30) - 0.1, 0.2, { c3: 0 }, "none");
+        to(b(29) + 0.05, 1.0, { qr: 1 }, "none");
+        to(b(29) + 0.25, 0.5, { c4: 1 }, "none");
+        to(b(31) - 0.05, 0.22, { out: 1 }, "none");
+
+        // 6. the end card: it swings to face front and its sister box is printed beside it
+        to(b(31), 1.75, { spin: 230 }, "power3.inOut");
+        to(b(31), 1.95, { dist: 96, el: 10, tx: -3.5, ty: 6.0, az: -4 }, io);
+        set(b(33) + 0.1, { box2: 0 });
+        to(b(33) + 0.1, 0.1, { head2: 1 }, "none");
+        to(b(33) + 0.1, 1.0, { box2: 15.6 }, "power1.inOut");
+        to(b(33) + 1.05, 0.15, { head2: 0 }, "none");
+        set(b(33) + 1.25, { box2: 1e4 });
+        to(b(33) + 0.4, 0.8, { shadow2: 1 }, "none");
+        to(b(36), END - b(36), { dist: 94 }, "none");
+
+        Promise.all(waits).then(function (res) {
+          var T = {}; res.forEach(function (r) { if (r && r[0]) T[r[0]] = r[1]; });
+          buildBox(T); buildLines();
+          var film = gsap.timeline({ paused: true });
+          tl.paused(false); film.add(tl, 0);
+          film.eventCallback("onUpdate", render);
+          render();
+          window.__timelines = window.__timelines || {};
+          window.__timelines["main"] = film;
+        }).catch(function (e) { console.error("[pepa] load failed", e && e.message); });
+      })();
+    </script>
+  </body>
+</html>
