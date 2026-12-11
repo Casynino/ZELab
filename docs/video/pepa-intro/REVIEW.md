@@ -11,6 +11,12 @@ Fixed while reviewing
 - The print looked washed out: the box sun lowered to 0.95.
 - Bare sand in front of the lens: short grass where the cameras stand, taller grass behind and to the sides.
 
+Nino's notes on v3 (same day)
+- The paint on the plane did not fit: the model's doors and skin panels are separate white pieces that covered the
+  nose logo and the slogan. Those pieces now take the livery; the logo sits behind the forward door; the slogan is
+  higher. The black tail is now white with the colour mark and the peach sweep.
+- The snow below the plane: rock detail close to the camera, softer snow edge, fewer cut-out patches.
+
 Kept from v2
 - The fog, Kibo, cloud, landing-place, end-shot and QR fixes (outline + scan line only, label inside the frame).
 

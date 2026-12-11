@@ -9,8 +9,9 @@ like the /p mockups (open display, booklets inside and beside it); the end says 
 - Two Three.js worlds in one canvas: the world (1 unit = 10 m: Kibo with crater and snow cap, Mawenzi, the forest belt,
   savanna, acacias, a sea of cloud that becomes a belt round the mountain below it, golden-hour sky) and the box's
   world (1 unit = 1 cm: the real 77 × 44 carton from the factory print file, a boulder, grass, acacias, dust).
-- The plane: "Boeing 747-8F Blank" by North Tower Ink. (Sketchfab, CC BY 4.0), painted Pepa: white, peach belly, ink
-  pinstripe and fin, the Pepa mark on the nose and fin, "Natural unrefined rolling papers" behind the wing.
+- The plane: "Boeing 747-8F Blank" by North Tower Ink. (Sketchfab, CC BY 4.0), painted Pepa: white, a peach belly with
+  an ink pinstripe that sweeps up onto a white fin, the full-colour Pepa mark behind the forward door and on the fin,
+  "Natural unrefined rolling papers" high on the rear fuselage. The model's door and skin pieces carry the paint too.
 - The booklets: the real 77 × 44 booklet (80 × 26.2 × 4.15 mm) cut from page 2 of the factory print file
   (assets/box/bk_*.png). 50 stand in two layers of 25, spines up; the lid folds at 63 mm so the hinge half stands and
   the free half shows its printed scene, as the real box displays; two booklets come out and lie in front.
