@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The film's air: a jet that overtakes the camera, flies alongside and drops the parcel, the wind of the fall,
-a light breeze on the ground and the plane passing far off at the end. Seeded noise, so every run writes the same
+"""The film's air, under the real jet recordings (mix.sh): a low jet bed while the plane is on screen, the wind of
+the fall, a light breeze on the ground and the plane passing far off at the end. Seeded noise, so every run writes the same
 file. Film seconds; writes assets/audio/air.wav (36 s, 24 kHz mono, peak -3 dBFS). usage: python3 tools/air.py"""
 import math, os, random, struct, wave
 
@@ -18,10 +18,10 @@ def env(points):
     return f
 
 # the jet near (roar + whine) and far (rumble); the wind of the fall; the breeze on the ground
-near = env([(0, 0.0), (2.5, 0.02), (3.05, 0.55), (3.35, 1.0), (3.9, 0.45), (5.0, 0.22), (5.1, 0.5), (7.4, 0.5),
-            (7.45, 0.62), (9.7, 0.62), (10.3, 0.18), (11.0, 0.0), (28.6, 0.0), (29.4, 0.16), (30.4, 0.05), (31.5, 0.0)])
-far = env([(0, 0.22), (2.6, 0.3), (3.3, 0.9), (5.0, 0.55), (10.3, 0.6), (11.2, 0.05), (12, 0.0), (28.3, 0.0),
-           (29.3, 0.35), (31.0, 0.12), (33.0, 0.0)])
+near = env([(0, 0.0), (2.3, 0.02), (2.85, 0.3), (3.15, 0.5), (3.7, 0.22), (5.0, 0.12), (5.1, 0.25), (7.25, 0.25),
+            (7.3, 0.3), (9.85, 0.3), (10.3, 0.1), (11.0, 0.0), (28.3, 0.0), (29.1, 0.1), (30.2, 0.03), (31.3, 0.0)])
+far = env([(0, 0.18), (2.4, 0.22), (3.1, 0.55), (5.0, 0.4), (10.3, 0.42), (11.2, 0.05), (12, 0.0), (28.0, 0.0),
+           (29.0, 0.25), (30.8, 0.08), (33.0, 0.0)])
 wind = env([(0, 0.0), (10.0, 0.0), (10.4, 0.35), (11.6, 0.9), (12.0, 1.0), (12.6, 0.6), (15.0, 0.4), (17.6, 0.18),
             (18.8, 0.06), (19.2, 0.05), (36, 0.05)])
 

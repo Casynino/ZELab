@@ -16,6 +16,7 @@
     .tag { position: absolute; left: 120px; width: 840px; text-align: center; font-weight: 600; font-size: 42px; letter-spacing: -0.01em; white-space: nowrap; text-shadow: 0 2px 18px rgba(8,16,36,0.55); }
     .name { font-weight: 700; font-size: 38px; letter-spacing: -0.02em; text-align: center; white-space: nowrap; text-shadow: 0 2px 14px rgba(0,0,0,0.5); }
     .size { font-weight: 500; font-size: 30px; color: #f6b58f; text-align: center; white-space: nowrap; text-shadow: 0 2px 14px rgba(0,0,0,0.5); }
+    .dist { font-weight: 500; font-size: 34px; letter-spacing: -0.01em; white-space: nowrap; text-shadow: 0 2px 14px rgba(0,0,0,0.55); }
   </style>
   <div id="root" data-composition-id="titles" data-width="1080" data-height="1920">
     <!-- the cover: just the mark, over Kibo, from the first frame -->
@@ -38,18 +39,21 @@
         <div class="shine"><div id="end-band" class="band"></div></div>
       </div>
       <div id="end-tag" class="tag" style="top: 520px">Natural unrefined rolling papers</div>
-      <div id="end-n1" class="abs" style="left: 90px; top: 1430px; width: 360px">
+      <div id="end-n1" class="abs" style="left: 90px; top: 1410px; width: 360px">
         <div class="name">Pepa Ndogo</div>
         <div class="size">70 × 36</div>
       </div>
-      <div id="end-n2" class="abs" style="left: 540px; top: 1430px; width: 420px">
+      <div id="end-n2" class="abs" style="left: 540px; top: 1410px; width: 420px">
         <div class="name">Pepa Ndogo Kubwa</div>
         <div class="size">77 × 44</div>
       </div>
-      <div id="end-foot" class="abs" style="left: 120px; top: 1580px; width: 840px; display: flex; align-items: center; justify-content: center; gap: 28px">
-        <img src="assets/brand/zelab.svg" alt="ZELab" style="height: 60px; width: auto" />
-        <div style="width: 2px; height: 44px; background: rgba(255,250,244,0.45)"></div>
-        <div style="font-weight: 600; font-size: 36px; letter-spacing: -0.01em; text-shadow: 0 2px 14px rgba(0,0,0,0.5)" data-var-text="site">www.zelab.site</div>
+      <!-- the product is distributed only by ZELab -->
+      <div id="end-foot" class="abs" style="left: 90px; top: 1548px; width: 900px">
+        <div style="display: flex; align-items: center; justify-content: center; gap: 22px">
+          <div class="dist" data-var-text="dist">Distributed exclusively by</div>
+          <img src="assets/brand/zelab.svg" alt="ZELab" style="height: 58px; width: auto" />
+        </div>
+        <div style="margin-top: 14px; text-align: center; font-weight: 600; font-size: 34px; letter-spacing: -0.01em; color: #f6b58f; text-shadow: 0 2px 14px rgba(0,0,0,0.5)" data-var-text="site">www.zelab.site</div>
       </div>
     </div>
   </div>
@@ -58,25 +62,25 @@
 
     // the cover: the mark is whole on the first frame; a light runs across it, it glows on the beat,
     // and on the cut it flies past the camera into the sky
-    tl.fromTo("#cover-mark", { scale: 1, transformOrigin: "50% 50%" }, { scale: 1.04, duration: 2.72, ease: "none" }, 0);
+    tl.fromTo("#cover-mark", { scale: 1, transformOrigin: "50% 50%" }, { scale: 1.04, duration: 2.573, ease: "none" }, 0);
     tl.fromTo("#cover-band", { x: 0 }, { x: 1100, duration: 1.05, ease: "power2.inOut" }, 0.3);
-    tl.fromTo("#cover-halo", { opacity: 0.55 }, { opacity: 1, duration: 0.18, ease: "power2.out", immediateRender: false }, 1.21);
-    tl.fromTo("#cover-mark img", { filter: "drop-shadow(0 0 0px rgba(255,214,170,0))" }, { filter: "drop-shadow(0 0 26px rgba(255,214,170,0.85))", duration: 0.2, ease: "power2.out", immediateRender: false }, 1.21);
-    tl.to("#cover-mark img", { filter: "drop-shadow(0 0 8px rgba(255,214,170,0.3))", duration: 0.9, ease: "power2.inOut" }, 1.41);
-    tl.to("#cover-halo", { opacity: 0.55, duration: 0.8, ease: "power2.inOut" }, 1.4);
-    tl.fromTo("#cover-band", { x: 0 }, { x: 1100, duration: 0.85, ease: "power2.inOut", immediateRender: false }, 1.85);
-    tl.to("#cover-mark", { scale: 2.6, y: -170, opacity: 0, filter: "blur(10px)", duration: 0.7, ease: "power2.in" }, 2.72);
-    tl.to("#cover-halo, #cover-scrim", { opacity: 0, duration: 0.5, ease: "power1.in" }, 2.72);
+    tl.fromTo("#cover-halo", { opacity: 0.55 }, { opacity: 1, duration: 0.18, ease: "power2.out", immediateRender: false }, 1.286);
+    tl.fromTo("#cover-mark img", { filter: "drop-shadow(0 0 0px rgba(255,214,170,0))" }, { filter: "drop-shadow(0 0 26px rgba(255,214,170,0.85))", duration: 0.2, ease: "power2.out", immediateRender: false }, 1.286);
+    tl.to("#cover-mark img", { filter: "drop-shadow(0 0 8px rgba(255,214,170,0.3))", duration: 0.9, ease: "power2.inOut" }, 1.486);
+    tl.to("#cover-halo", { opacity: 0.55, duration: 0.8, ease: "power2.inOut" }, 1.486);
+    tl.fromTo("#cover-band", { x: 0 }, { x: 1100, duration: 0.85, ease: "power2.inOut", immediateRender: false }, 1.75);
+    tl.to("#cover-mark", { scale: 2.6, y: -170, opacity: 0, filter: "blur(10px)", duration: 0.7, ease: "power2.in" }, 2.573);
+    tl.to("#cover-halo, #cover-scrim", { opacity: 0, duration: 0.5, ease: "power1.in" }, 2.573);
 
-    // the end card: the mark lands with the hit, the light runs across it, then the line, the two boxes' names, the company
+    // the end card, on the beats: the mark lands, the light runs across it, then the line, the two boxes' names, and who distributes them
     tl.fromTo("#end-sky, #end-floor", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.out" }, 30.9);
-    tl.fromTo("#end-mark", { opacity: 0, scale: 0.86, filter: "blur(12px)", transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, 31.195);
-    tl.fromTo("#end-halo", { opacity: 0 }, { opacity: 0.5, duration: 0.6, ease: "power1.out" }, 31.195);
-    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut" }, 31.8);
-    tl.fromTo("#end-tag", { clipPath: "inset(-20% 100% -30% 0)" }, { clipPath: "inset(-20% 0% -30% 0)", duration: 0.5, ease: "power3.out" }, 31.775);
-    tl.fromTo("#end-n1, #end-n2", { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.18, ease: "power2.out" }, 32.355);
-    tl.fromTo("#end-foot", { opacity: 0 }, { opacity: 1, duration: 0.45, ease: "power2.out" }, 32.935);
-    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut", immediateRender: false }, 34.1);
+    tl.fromTo("#end-mark", { opacity: 0, scale: 0.86, filter: "blur(12px)", transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" }, 31.301);
+    tl.fromTo("#end-halo", { opacity: 0 }, { opacity: 0.5, duration: 0.6, ease: "power1.out" }, 31.301);
+    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut" }, 31.85);
+    tl.fromTo("#end-tag", { clipPath: "inset(-20% 100% -30% 0)" }, { clipPath: "inset(-20% 0% -30% 0)", duration: 0.5, ease: "power3.out" }, 31.73);
+    tl.fromTo("#end-n1, #end-n2", { opacity: 0 }, { opacity: 1, duration: 0.4, stagger: 0.18, ease: "power2.out" }, 32.26);
+    tl.fromTo("#end-foot", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 33.016);
+    tl.fromTo("#end-band", { x: 0 }, { x: 950, duration: 1.0, ease: "power2.inOut", immediateRender: false }, 34.303);
     tl.set({}, {}, 36);
 
     window.__timelines = window.__timelines || {};
