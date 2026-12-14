@@ -43,7 +43,6 @@ import {
   Card,
   CardHeader,
   CardBody,
-  PageSpinner,
   EmptyState,
   LoadError,
   Badge,
@@ -573,6 +572,22 @@ function SectionHeading({ title, action, navigate }) {
   );
 }
 
+/** The page's own shape while its figures are on their way, so it opens as the page filling in and not as a
+ *  spinner saying it is being built (Nino, 14 Dec 2026). */
+function HomeOutline({ admin }) {
+  const block = 'animate-pulse rounded-xl bg-white/[0.04]';
+  return (
+    <div role="status" aria-label="Loading">
+      <div className={clsx(block, 'mb-6 h-[122px]')} />
+      {admin && <div className={clsx(block, 'mb-6 h-40 max-w-md')} />}
+      <div className={clsx('mb-5 grid grid-cols-2 gap-3', admin && 'md:grid-cols-3 xl:grid-cols-6')}>
+        {Array.from({ length: admin ? 6 : 2 }, (_, i) => <div key={i} className={clsx(block, 'h-[74px]')} />)}
+      </div>
+      <div className={clsx(block, 'h-56')} />
+    </div>
+  );
+}
+
 export default function Dashboard() {
   // Today, this week, this month — one choice for the whole page, changeable
   // from the totals strip or from the brand cards. It opens on the week: the
@@ -601,11 +616,11 @@ export default function Dashboard() {
     enabled: isAdmin,
   });
 
-  if (isLoading) return <PageSpinner label="Building your command center…" />;
+  if (isLoading) return <HomeOutline admin={isAdmin} />;
   // Figures already on screen stay there when a refresh fails (the notice above the page says they are
   // not fresh); only a dashboard that never arrived says it could not load.
   if (isError && !data) return <LoadError what="the dashboard" onRetry={refetch} />;
-  if (!data) return <PageSpinner label="Building your command center…" />;
+  if (!data) return <HomeOutline admin={isAdmin} />;
 
   const { accounts = [], totalFunds, today, week, month, brands, reps, attention, inventory, charts} = data;
   // The same three windows everywhere on this page: the same figures, the same

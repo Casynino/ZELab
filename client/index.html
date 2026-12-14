@@ -75,13 +75,23 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fetched without holding the page back: the words show at once in the phone's own letters and change
+         to Inter when it arrives. As a plain stylesheet it kept the whole screen blank until another company's
+         server answered (1 to 2.5 s measured on the office line, 14 Dec 2026). -->
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
     />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- What shows while the app's code is on its way, instead of a blank screen. React replaces it. -->
+    <div id="root">
+      <div style="min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #0a0a0b">
+        <img src="/brand/zelab-dark.svg" alt="ZELab" width="678" height="264" style="width: 132px; height: auto" />
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

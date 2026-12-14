@@ -3,6 +3,7 @@ import api, { tokenStore, unwrap, apiError, clientForm, rememberRefusal } from '
 import { queryClient } from '@/lib/queryClient';
 import { idle } from '@/lib/idle';
 import { installOffer } from '@/lib/installOffer';
+import { askAgain, isNoAnswer } from '@/lib/noAnswer';
 import { sessionRefused, retryDelay, accountRefusal } from '@/lib/sessionCheck';
 import { restoreSession, rememberUser, startPersisting, forgetCache } from '@/lib/persist';
 import { tokenClaims } from '@/lib/cacheSnapshot';
@@ -148,15 +149,20 @@ export function AuthProvider({ children }) {
   // What is written to this device follows who is signed in here (nobody: nothing is written).
   useEffect(() => { rememberUser(user); }, [user]);
 
-  const login = useCallback(async (email, password) => {
+  // `to` is the address the person lands on, `onRetry` is told when an answer was lost and it is asked again.
+  const login = useCallback(async (email, password, { to = '/', onRetry } = {}) => {
     try {
-      const res = await api.post('/auth/login', { email, password });
+      const res = await askAgain((timeout) => api.post('/auth/login', { email, password }, { timeout }), { onRetry });
       const { user: u, tokens } = unwrap(res).data;
       // Whoever signed in here before, none of their answers may show for this person.
       queryClient.clear();
       forgetCache();
       tokenStore.set(tokens.accessToken, tokens.refreshToken);
       idle.touch(true);
+      // Ask for the first screen's figures now, in the same breath, instead of after its page has been
+      // fetched and drawn: the page that opens shares these answers (lib/pageQueries.js).
+      const [path, search] = to.split('#')[0].split('?');
+      prefetchRoute(queryClient, path || '/', search ? `?${search}` : '', u.role, { shell: true });
       // A real sign-in is the one moment the "Use it like an app" sheet may open by itself.
       installOffer.offerAfterSignIn();
       signedInHere.current = true;
@@ -167,7 +173,12 @@ export function AuthProvider({ children }) {
     } catch (err) {
       const details = err?.response?.data?.error?.details;
       // `refusal`: the right password, but the account is suspended or switched off — shown in the card.
-      return { ok: false, message: apiError(err, 'Login failed'), reason: details?.reason, hint: details?.hint, refusal: accountRefusal(err) };
+      // Asked three times and nothing came back, on a device that says it is connected: the line is too weak
+      // just now, not the password and not "no internet".
+      const message = isNoAnswer(err) && navigator.onLine !== false
+        ? 'Your line is weak and the answer did not arrive. Tap Log in again.'
+        : apiError(err, 'Login failed');
+      return { ok: false, message, reason: details?.reason, hint: details?.hint, refusal: accountRefusal(err) };
     }
   }, []);
 

@@ -115,6 +115,9 @@ export function WarmPages() {
         isBusy: () => queryClient.isFetching() > 0,
         stopped: () => stopped,
         concurrency: 3,
+        // The first screen's figures go first however long they take: on a weak line the 4 s default let the
+        // whole menu's files start in front of them (14 Dec 2026).
+        maxWait: 20_000,
       });
     }, 500);
     return () => {

@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { createChunkLoader, warmInTurn, shouldWarm, isPageLoadError, shouldReloadForChunk, shouldPlayFilm } from './chunkLoader.js';
 
 test('the sign-in film plays only on a line that can carry it', () => {
-  assert.equal(shouldPlayFilm(null), true); // the browser does not say (iPhone): the poster-then-idle wait still applies
+  assert.equal(shouldPlayFilm(null), true); // the browser does not say (iPhone) …
+  assert.equal(shouldPlayFilm(null, 800), true); // … so the time the smaller files took decides
+  assert.equal(shouldPlayFilm(null, 9000), false);
+  assert.equal(shouldPlayFilm({ effectiveType: '4g' }, 9000), false);
   assert.equal(shouldPlayFilm({ effectiveType: '4g' }), true);
   assert.equal(shouldPlayFilm({ effectiveType: '3g' }), false);
   assert.equal(shouldPlayFilm({ effectiveType: '2g' }), false);

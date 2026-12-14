@@ -37,7 +37,8 @@
   .ls-film { inset: 6% -3% -3% -3%; }
 }
 
-.ls-film img {
+.ls-film img,
+.ls-film video {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -56,7 +57,8 @@
 @media (orientation: portrait) {
   .ls { background: #2c0f0d; }
   .ls-film { inset: 2% -3% -3% -3%; }
-  .ls-film img { object-position: 50% 0; }
+  .ls-film img,
+  .ls-film video { object-position: 50% 0; }
 }
 
 @keyframes ls-breathe {

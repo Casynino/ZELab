@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { queryClient } from '@/lib/queryClient';
 import { CACHE_KEY } from '@/lib/cacheSnapshot';
+import { isNoAnswer, readTimeout } from '@/lib/noAnswer';
 import { renewsOn401, accountRefusal, renewalFailureEndsSession, SIGNED_OUT_MEANWHILE } from '@/lib/sessionCheck';
 
 const TOKEN_KEY = 'haostock.accessToken';
@@ -61,6 +62,7 @@ api.interceptors.request.use((config) => {
   // Worked out per request: a phone folded or unfolded mid-session sends what it is now.
   const form = clientForm();
   if (form) config.headers['X-Client-Form'] = form;
+  config.timeout = readTimeout(config);
   return config;
 });
 
@@ -167,6 +169,7 @@ export function apiError(error, fallback = 'Something went wrong') {
   if (!error?.response && (error?.message === 'Network Error' || error?.code === 'ERR_NETWORK')) {
     return 'No connection to the app. Check the internet and try again.';
   }
+  if (isNoAnswer(error)) return 'The line is slow and the app did not answer in time. Try again.';
   return status ? `${fallback} (${status})` : (error?.message || fallback);
 }
 

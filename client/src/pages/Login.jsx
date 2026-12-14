@@ -13,6 +13,11 @@ import { Input } from '@/components/ui';
 import { InstallButton } from '@/components/InstallApp';
 import { RESTRICTED_KEY } from '@/lib/api';
 import { shouldPlayFilm } from '@/lib/chunkLoader';
+import { pages, warmList } from '@/lib/pages';
+import portraitPoster from '@/assets/scene/portrait-poster.webp';
+import landscapePoster from '@/assets/scene/landscape-poster.webp';
+import portraitFilm from '@/assets/scene/portrait.mp4';
+import landscapeFilm from '@/assets/scene/landscape.mp4';
 import HowItWorksVideo from '@/components/HowItWorksVideo';
 import { useBackToClose } from '@/lib/useBackToClose';
 import './login.css';
@@ -105,74 +110,86 @@ function Mark({ size = 'md' }) {
    inner boxes, on the pallets, the forklift, the racking, in people's hands,
    on the bike, outside every depot and on the market stalls.
 
-   240 frames, a 24-second loop, as an animated WebP — the site he pointed at
-   plays a 5.6 MB MP4, and there is no ffmpeg on this machine to cut one; the
-   frames are kept (--dump) so there can be one later. Two films, one per way
-   of holding the phone, and the browser picks by orientation. The poster (one
-   frame, a few dozen KB) is on screen at once; the film fades in over it when
-   it has arrived, so nobody waits in the dark. */
+   240 frames, a 24-second loop. Until 14 Dec 2026 it was an animated WebP of
+   3.4 MB, and an iPhone fetched both the tall and the wide one, 7 MB each time
+   the page opened, and went on fetching them after sign-in, under the first
+   screen's own figures. Nino: "the page is taking forever", "it says building
+   for 30 seconds". Now it is a 0.4 MB MP4 per way of holding the phone, only
+   the one in use is fetched, and a <video> really stops when it is told to. */
 
-const FILM = {
-  poster: { portrait: '/scene/portrait-poster.webp', landscape: '/scene/landscape-poster.webp' },
-  film: { portrait: '/scene/portrait.webp', landscape: '/scene/landscape.webp' },
+const SCENE = {
+  portrait: { poster: portraitPoster, film: portraitFilm },
+  landscape: { poster: landscapePoster, film: landscapeFilm },
 };
 
-function Film({ kind, className, onLoad }) {
-  const sourceRef = useRef(null);
-  const imgRef = useRef(null);
-  // The film is 3.3 MB. Taking it off the page did not stop its download: it ran on to the end under
-  // the rep's first screen after sign-in, slowing everything else on the line (audit pwa-brand-load-4).
-  // Clearing what it points at, in one go, is what makes the browser drop the request.
+const UPRIGHT = '(orientation: portrait)';
+const isUpright = () => window.matchMedia(UPRIGHT).matches;
+
+/** Which way the screen is held, followed as it turns. */
+function useUpright() {
+  const [upright, setUpright] = useState(isUpright);
   useEffect(() => {
-    if (kind !== 'film') return undefined;
-    const source = sourceRef.current;
-    const img = imgRef.current;
-    // Put the addresses back if a clean-up took them (React's StrictMode on localhost runs the clean-up
-    // once at mount, and React will not set them again): source first, so the browser picks by orientation.
-    if (source && !source.getAttribute('srcset')) source.setAttribute('srcset', FILM.film.portrait);
-    if (img && !img.getAttribute('src')) img.setAttribute('src', FILM.film.landscape);
+    const onTurn = () => setUpright(isUpright());
+    window.addEventListener('resize', onTurn);
+    return () => window.removeEventListener('resize', onTurn);
+  }, []);
+  return upright;
+}
+
+function Film({ src, ready, onReady }) {
+  const ref = useRef(null);
+  // The address is set and taken back here, not in the markup: emptying it and calling load() is what makes
+  // every browser, Safari too, drop a download half way.
+  useEffect(() => {
+    const v = ref.current;
+    v.defaultMuted = true;
+    v.muted = true; // before play(), or an iPhone refuses to start it
+    v.src = src;
+    // Refused (an iPhone on Low Power Mode): the poster under it is the page.
+    v.play().catch(() => {});
     return () => {
-      source?.removeAttribute('srcset');
-      img?.removeAttribute('src');
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
     };
-  }, [kind]);
+  }, [src]);
   return (
-    <picture className={className}>
-      <source ref={sourceRef} media="(orientation: portrait)" srcSet={FILM[kind].portrait} />
-      <img ref={imgRef} src={FILM[kind].landscape} alt="" width="1600" height="900" decoding="async"
-        fetchpriority={kind === 'poster' ? 'high' : 'low'} onLoad={onLoad} />
-    </picture>
+    <div className={`ls-film ls-moving${ready ? ' is-ready' : ''}`}>
+      <video ref={ref} loop muted playsInline preload="auto" tabIndex={-1} disablePictureInPicture onPlaying={onReady} />
+    </div>
   );
 }
 
 function Scene({ hold = false }) {
+  const { poster, film } = SCENE[useUpright() ? 'portrait' : 'landscape'];
   const [posterIn, setPosterIn] = useState(false);
   const [start, setStart] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [playing, setPlaying] = useState(null); // the film on screen, by its address
+  const opened = useRef(performance.now());
   const still = useReducedMotion();
-  // The poster first, always. The film only once the poster is on screen, the phone has a quiet moment,
-  // and the line can carry 3.3 MB (lib/chunkLoader.js shouldPlayFilm): never on data saver or a slow
-  // line, where the poster is the page (audit pwa-brand-load-4).
+  // The poster first, always. Then the two home pages' files, so the screen after sign-in is ready. The film
+  // last, if those came quickly (lib/chunkLoader.js shouldPlayFilm): on a slow line the poster is the page.
   useEffect(() => {
-    if (still || !posterIn || start) return undefined;
-    if (!shouldPlayFilm(typeof navigator !== 'undefined' ? navigator.connection : null)) return undefined;
-    const go = () => setStart(true);
-    if (window.requestIdleCallback) {
-      const id = window.requestIdleCallback(go, { timeout: 4000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const t = window.setTimeout(go, 1500);
-    return () => window.clearTimeout(t);
+    if (still || !posterIn || start || !shouldPlayFilm(navigator.connection)) return undefined;
+    let gone = false;
+    const homes = warmList(null).map((name) => pages.load(name, { ahead: true }).catch(() => {}));
+    Promise.all(homes).then(() => {
+      if (!gone && shouldPlayFilm(navigator.connection, performance.now() - opened.current)) setStart(true);
+    });
+    return () => { gone = true; };
   }, [still, posterIn, start]);
-  // While the sign-in is on its way, a film still arriving is dropped so it does not hold the request
-  // up; one already playing stays. Leaving the page drops it too (Film's own clean-up).
+  // From the moment the card opens the line belongs to the sign-in: a film still arriving is dropped, one
+  // already playing stays. Leaving the page drops it too (Film's own clean-up).
+  const ready = playing === film;
   const showFilm = start && !(hold && !ready);
   return (
     <div className="ls" aria-hidden="true">
-      <Film kind="poster" className="ls-film" onLoad={() => setPosterIn(true)} />
+      <div className="ls-film">
+        <img src={poster} alt="" width="1600" height="900" decoding="async" fetchpriority="high" onLoad={() => setPosterIn(true)} />
+      </div>
       {/* Somebody who has asked their phone to stop moving things gets the
           poster alone — it is a picture, not information. */}
-      {showFilm && <Film kind="film" className={`ls-film ls-moving${ready ? ' is-ready' : ''}`} onLoad={() => setReady(true)} />}
+      {showFilm && <Film key={film} src={film} ready={ready} onReady={() => setPlaying(film)} />}
       <div className="ls-vignette" />
     </div>
   );
@@ -185,7 +202,7 @@ function Scene({ hold = false }) {
  * it opens the card over a dimmed screen (Escape, the X, or a tap outside
  * closes it) — on a phone and on a computer alike.
  */
-function Gate({ children, defaultOpen = false }) {
+function Gate({ children, defaultOpen = false, onOpenChange }) {
   const [open, setOpen] = useState(defaultOpen);
   const [closing, setClosing] = useState(false);
   const timer = useRef(0);
@@ -199,6 +216,7 @@ function Gate({ children, defaultOpen = false }) {
     timer.current = window.setTimeout(() => { setOpen(false); setClosing(false); }, 160);
   }, []);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
   // A reason that arrives after the page is drawn (the session check on opening was refused) opens the card too.
   useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen]);
   // Phone/browser Back closes the card, like every other window, instead of leaving the site (navigation-1b).
@@ -312,6 +330,9 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showPwd, setShowPwd] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
+  // The answer to the sign-in was lost on the way and it is being asked again (lib/noAnswer.js).
+  const [retrying, setRetrying] = useState(false);
   // Back to the whole address the person was sent here from, tab and filters included (navigation-8).
   const back = location.state?.from;
   const from = back?.pathname ? `${back.pathname}${back.search || ''}${back.hash || ''}` : '/';
@@ -339,7 +360,8 @@ export default function Login() {
   if (!loading && isAuthenticated) return <Navigate to={from} replace />;
 
   const onSubmit = async (values) => {
-    const res = await login(values.email, values.password);
+    const res = await login(values.email, values.password, { to: from, onRetry: () => setRetrying(true) });
+    setRetrying(false);
     if (res.ok) {
       setRestricted(null);
       try { sessionStorage.removeItem(RESTRICTED_KEY); } catch { /* private window */ }
@@ -366,7 +388,7 @@ export default function Login() {
      phone's clock on purpose. */
   return (
     <div data-login-scene className="relative isolate min-h-dvh overflow-x-hidden bg-[#070907] text-white">
-      <Scene hold={isSubmitting} />
+      <Scene hold={cardOpen} />
 
       {/* One centred column at every size: the brand, one line, one button.
           ZELab, the port and the sea fill the rest of the glass, so the
@@ -383,7 +405,7 @@ export default function Login() {
 
           {/* The reason is shown once, inside the card, and the card opens by itself when there is one (it
               used to appear twice, the top copy half behind the card). */}
-          <Gate defaultOpen={!!restricted}>
+          <Gate defaultOpen={!!restricted} onOpenChange={setCardOpen}>
             {/* The same frosted glass as the install card (Nino, 10 Nov 2026, on
                 the installed app: the form "looks big and bad, it should match
                 the clean design"): see-through, warm, a title and two fields and
@@ -417,7 +439,7 @@ export default function Login() {
                   {errors.password && <p className="mt-1 text-[11.5px] text-rose-400">{errors.password.message}</p>}
                 </div>
                 <button type="submit" disabled={isSubmitting} style={stagger(3)} className="ls-field btn-primary !mt-4 w-full !rounded-xl !py-0 h-10 text-[14px] transition-transform active:scale-[0.985]">
-                  {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Log in <ArrowRight className="h-4 w-4" /></>}
+                  {isSubmitting ? <><Loader2 className="h-4 w-4 animate-spin" />{retrying && 'Slow line, trying again'}</> : <>Log in <ArrowRight className="h-4 w-4" /></>}
                 </button>
               </form>
               {/* There is no "forgot password" page: the administrator sets a new
