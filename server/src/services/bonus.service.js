@@ -173,22 +173,22 @@ const emptyWallet = () => ({
   credits: [], legacyPaid: 0, legacyCount: 0,
 });
 
-// Every bonus withdrawal, newest first, each with the credits it took (a rejected one took none).
-function historyOf(state, limit = 24) {
+// Which bonus withdrawal took each credited award: Map(withdrawal id -> its awards). A rejected one took none.
+function takenBy(state) {
   const live = state.withdrawals.filter((w) => w.status !== 'REJECTED');
-  const credited = state.awards.filter((a) => a.status === CREDITED);
-  const tookBy = new Map();
-  for (const a of credited) {
+  const by = new Map();
+  for (const a of state.awards.filter((x) => x.status === CREDITED)) {
     const w = live.find((x) => ms(x.requestedAt) > ms(a.cycleStart));
     if (!w) continue;
-    if (!tookBy.has(w.id)) tookBy.set(w.id, []);
-    tookBy.get(w.id).push({
-      amount: round2(toNumber(a.bonusAmount)),
-      target: a.bonusRule ? toNumber(a.bonusRule.salesTarget) : null,
-      // What was sold when it was last topped up (the % rule): the sales the bonus was really for.
-      sales: round2(toNumber(a.qualifyingSales)),
-    });
+    if (!by.has(w.id)) by.set(w.id, []);
+    by.get(w.id).push(a);
   }
+  return by;
+}
+
+// Every bonus withdrawal, newest first, each with the credits it took (a rejected one took none).
+function historyOf(state, limit = 24) {
+  const tookBy = takenBy(state);
   return state.withdrawals.slice().reverse().slice(0, limit).map((w) => ({
     id: w.id,
     amount: round2(toNumber(w.amount)),
@@ -196,8 +196,55 @@ function historyOf(state, limit = 24) {
     requestedAt: w.requestedAt,
     decidedAt: w.decidedAt,
     paidAt: w.paidAt,
-    credits: tookBy.get(w.id) || [],
+    credits: (tookBy.get(w.id) || []).map((a) => ({
+      amount: round2(toNumber(a.bonusAmount)),
+      target: a.bonusRule ? toNumber(a.bonusRule.salesTarget) : null,
+      // What was sold when it was last topped up (the % rule): the sales the bonus was really for.
+      sales: round2(toNumber(a.qualifyingSales)),
+    })),
   }));
+}
+
+const emptyRecord = () => ({ earned: 0, paid: 0, paidCount: 0, lastPaidAt: null, past: [] });
+
+// The rep's whole bonus record, for the owner (Nino, 14 Dec 2026: "once he withdraws, the bonus is reset and I
+// can't see anything"). The open count starts again at zero after a withdrawal; this never does. Everything
+// earned and paid since the first bonus — the ones paid by hand before the wallet included — and each past
+// round: what was sold for it, what it earned, when it ran and when it was paid. Read only, nothing is stored.
+function recordOf(state, wallet, limit = 24) {
+  const tookBy = takenBy(state);
+  const rounds = state.withdrawals.filter((w) => w.status !== 'REJECTED').map((w) => {
+    const took = tookBy.get(w.id) || [];
+    return {
+      id: w.id,
+      amount: round2(toNumber(w.amount)),
+      status: w.status,
+      from: took.length ? new Date(Math.min(...took.map((a) => ms(a.cycleStart)))) : null,
+      to: w.requestedAt,
+      paidAt: w.status === 'PAID' ? w.paidAt || w.decidedAt : null,
+      sales: took.reduce((m, a) => Math.max(m, round2(toNumber(a.qualifyingSales))), 0),
+      byHand: false,
+    };
+  });
+  const byHand = state.awards.filter((a) => a.status === LEGACY_PAID).map((a) => ({
+    id: a.id,
+    amount: round2(toNumber(a.bonusAmount)),
+    status: 'PAID',
+    from: a.cycleStart,
+    to: a.paidAt,
+    paidAt: a.paidAt,
+    sales: round2(toNumber(a.qualifyingSales)),
+    byHand: true,
+  }));
+  const past = [...rounds, ...byHand].sort((a, b) => ms(b.to) - ms(a.to));
+  const paidRounds = past.filter((r) => r.status === 'PAID');
+  return {
+    earned: round2(wallet.earned + wallet.legacyPaid),
+    paid: round2(wallet.paid + wallet.legacyPaid),
+    paidCount: paidRounds.length,
+    lastPaidAt: latest(paidRounds.map((r) => r.paidAt)),
+    past: past.slice(0, limit),
+  };
 }
 
 // The % rule (see the header): what the cycle has earned. Nothing until a tier is reached on its own count;
@@ -242,11 +289,12 @@ async function evaluate(salesRepId, state, db = prisma, qualify = null) {
   const cyc = cycleOf(state);
   const wallet = walletOf(state, cyc);
   const history = historyOf(state);
+  const record = recordOf(state, wallet);
   const tiers = state.tiers;
   if (!tiers.length) {
     return {
       due: [],
-      progress: { configured: false, cycleStart: cyc.boundary, lastPaidAt: cyc.boundary, frozen: cyc.frozen, wallet, history },
+      progress: { configured: false, cycleStart: cyc.boundary, lastPaidAt: cyc.boundary, frozen: cyc.frozen, wallet, history, record },
     };
   }
 
@@ -333,6 +381,7 @@ async function evaluate(salesRepId, state, db = prisma, qualify = null) {
       percent,
       wallet,
       history,
+      record,
     },
   };
 }
@@ -449,7 +498,7 @@ async function creditMilestones(salesRepId) {
 // reached but not yet credited (the approval's own credit did not run) is credited here first, so what the
 // rep sees is always what he can withdraw.
 async function progressForRep(salesRepId, { heal = true } = {}) {
-  if (!salesRepId) return { configured: false, cycleStart: null, lastPaidAt: null, frozen: false, wallet: emptyWallet(), history: [] };
+  if (!salesRepId) return { configured: false, cycleStart: null, lastPaidAt: null, frozen: false, wallet: emptyWallet(), history: [], record: emptyRecord() };
   let { due, progress } = await evaluate(salesRepId, await readState(salesRepId));
   if (heal && due.length) {
     try {
@@ -615,15 +664,20 @@ async function summaryAllReps({ heal = true } = {}) {
   // Every rep in one batch of reads; rows keep the reps' order. `heal: false` (Finance) only reads.
   const progress = await progressForReps(reps.map((rep) => rep.id), { heal });
   const items = [];
+  // Paid and earned are the whole business's, so a rep who left keeps their part of them.
+  const left = [];
   reps.forEach((rep) => {
     const { history, ...p } = progress.get(rep.id); // eslint-disable-line no-unused-vars
     const w = p.wallet || emptyWallet();
     const isActive = rep.isActive !== false;
-    if (!isActive && !(w.available > 0 || w.pending > 0)) return;
+    if (!isActive && !(w.available > 0 || w.pending > 0)) {
+      left.push(w);
+      return;
+    }
     items.push({ salesRepId: rep.id, code: rep.code, name: rep.user?.name || rep.code, isActive, ...p });
   });
   items.sort((a, b) => (b.sales || 0) - (a.sales || 0));
-  const add = (k) => round2(items.reduce((s, i) => s + ((i.wallet && i.wallet[k]) || 0), 0));
+  const add = (k) => round2([...items.map((i) => i.wallet), ...left].reduce((s, w) => s + ((w && w[k]) || 0), 0));
   return {
     items,
     totals: { available: add('available'), pending: add('pending'), paid: add('paid'), earned: add('earned'), legacyPaid: add('legacyPaid') },

@@ -501,6 +501,7 @@ test('a bonus paid by hand before the wallet starts the cycle and is never withd
   assert.equal(p.sales, 3000000);
   assert.equal(p.wallet.available, 0);
   assert.equal(p.wallet.legacyPaid, 500000);
+  assert.deepEqual([p.record.paid, p.record.paidCount, p.record.past.find((r) => r.byHand)?.amount], [500000, 1, 500000], 'a bonus paid by hand is in the record');
   assert.equal(p.wallet.earned, 0, 'wallet figures hold wallet money only');
   assert.equal(t.awards.length, 1);
   await assert.rejects(ask(500000), (e) => e.statusCode === 400);
@@ -546,6 +547,33 @@ test('award states for the admin: in the wallet, requested, paid', async () => {
   const s = await bonus.summaryAllReps();
   assert.equal(s.items[0].wallet.paid, 500000);
   assert.equal(s.items[0].history, undefined, 'the admin list stays light');
+});
+
+test('the bonus record outlives the reset: earned, paid and each past round stay after a withdrawal', async () => {
+  const { bonus, sell, ask, commission, admin } = world();
+  sell(12000000, new Date(Date.now() - 3600000));
+  await bonus.creditMilestones('r1');
+  const before = (await bonus.progressForRep('r1')).record;
+  assert.deepEqual([before.earned, before.paid, before.paidCount, before.past.length], [700000, 0, 0, 0], 'still in the wallet: no past round yet');
+
+  const w = await ask(700000);
+  let rec = (await bonus.progressForRep('r1')).record;
+  assert.deepEqual([rec.earned, rec.paid, rec.past[0].status], [700000, 0, 'PENDING'], 'asked for, not paid');
+
+  await commission.decideWithdrawal(w.id, 'PAY', admin, { accountId: 'cash' });
+  const p = await bonus.progressForRep('r1');
+  rec = p.record;
+  assert.equal(p.sales, 0, 'the count started again');
+  assert.equal(p.wallet.available, 0);
+  assert.deepEqual([rec.earned, rec.paid, rec.paidCount], [700000, 700000, 1], 'the record did not');
+  const [round] = rec.past;
+  assert.deepEqual([round.amount, round.sales, round.status, round.byHand], [700000, 12000000, 'PAID', false]);
+  assert.ok(round.paidAt && rec.lastPaidAt && round.from && new Date(round.from) < new Date(round.to));
+
+  // The admin list carries the same record.
+  const s = await bonus.summaryAllReps();
+  assert.equal(s.items[0].record.paid, 700000);
+  assert.equal(s.items[0].record.past.length, 1);
 });
 
 // ── The HTTP edge ─────────────────────────────────────────────────────────────────────────────────────

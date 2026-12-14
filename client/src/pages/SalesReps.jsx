@@ -281,6 +281,8 @@ function BonusTrack({ b, active }) {
   const inWallet = Number(b.wallet?.available) || 0;
   const requested = Number(b.wallet?.pending) || 0;
   const won = inWallet > 0;
+  // Paid before the count last started again at zero (Nino, 14 Dec 2026).
+  const paid = Number(b.record?.paid) || 0;
   const next = b.next;
   const none = !(Number(b.sales) > 0);
   // Every figure is on hover; the card itself keeps one line: the bar and where the rep is on it.
@@ -288,6 +290,7 @@ function BonusTrack({ b, active }) {
     `Sold ${formatCurrency(b.sales)}${top > 0 ? ` of ${formatCurrency(top)} (top tier)` : ''}`,
     b.cycleStart ? `cycle from ${formatDate(b.cycleStart)}` : null,
     won ? `${formatCurrency(inWallet)} in wallet` : null,
+    paid > 0 ? `${formatCurrency(paid)} paid so far` : null,
     requested > 0 ? `${formatCurrency(requested)} requested` : null,
     next ? `${next.progress}% · ${formatCurrency(next.remaining)} more → ${formatCurrency(next.bonusAmount)}` : 'every tier reached',
   ].filter(Boolean).join(' · ');
@@ -309,6 +312,7 @@ function BonusTrack({ b, active }) {
       </div>
       <span className="shrink-0 whitespace-nowrap text-[10.5px] tabular-nums">
         {won && <span className="font-semibold text-emerald-300">{formatCurrency(inWallet, { compact: true })} in wallet · </span>}
+        {!won && paid > 0 && <span className="text-muted">{formatCurrency(paid, { compact: true })} paid · </span>}
         {next ? (
           none ? <span className="text-faint">no sales yet</span> : (
             <>

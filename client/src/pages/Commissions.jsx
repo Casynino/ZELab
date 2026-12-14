@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tansta
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import BonusProgress, { PaidBonuses } from '@/components/BonusProgress';
+import BonusRecord, { BonusLine } from '@/components/BonusRecord';
 import WalletCard from '@/components/WalletCard';
 import WalletActivity from '@/components/WalletActivity';
 import { EarningsCard, BrandCard, SettlementCard, TopProductsCard, PayoutsCard, Ring } from '@/components/RepCharts';
@@ -1514,7 +1515,7 @@ const signedCurrency = (n) => (Number(n) < 0 ? minusCurrency(n) : formatCurrency
 // and the fines — the rep's wallet card, told for everyone, on neutral glass (no red-lit card on admin).
 // `wide`: on the tabs without the payout chart it runs the full width — from lg the figures sit beside the
 // balance, and from xl the buttons join that row too. The row wraps rather than overlaps if figures grow.
-function BusinessWallet({ totals, items = [], wide = false, isAdmin, applying, onApply, onDeduct }) {
+function BusinessWallet({ totals, bonus, items = [], wide = false, isAdmin, applying, onApply, onDeduct }) {
   const earned = Number(totals.earned) || 0;
   const paid = Number(totals.paid) || 0;
   const paidPct = earned > 0 ? clampPct((paid / earned) * 100) : 0;
@@ -1523,6 +1524,11 @@ function BusinessWallet({ totals, items = [], wide = false, isAdmin, applying, o
   const overdrawn = items.filter((i) => (Number(i.available) || 0) < 0);
   const overdrawnSum = overdrawn.reduce((sum, i) => sum + Number(i.available), 0);
   const fines = Number(totals.penalties) || 0;
+  // The sales bonus is its own pot: named on its own line, never inside the commission figures above it.
+  const bonusEarned = (Number(bonus?.earned) || 0) + (Number(bonus?.legacyPaid) || 0);
+  const bonusPaid = (Number(bonus?.paid) || 0) + (Number(bonus?.legacyPaid) || 0);
+  const bonusHeld = Number(bonus?.available) || 0;
+  const bonusAsked = Number(bonus?.pending) || 0;
   return (
     <section className={clsx('stat-glass flex flex-col', wide ? 'p-4 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-8 lg:px-5 lg:py-3.5' : 'p-5')}>
       {/* Two hair-thin arcs, as on the rep's wallet card: decoration only, behind everything. */}
@@ -1575,11 +1581,24 @@ function BusinessWallet({ totals, items = [], wide = false, isAdmin, applying, o
           { k: 'paid', label: 'Paid out', value: formatCurrency(totals.paid), tone: 'text-emerald-300' },
           { k: 'fines', label: 'Fines', value: fines > 0 ? minusCurrency(fines) : formatCurrency(0), tone: fines > 0 ? 'text-rose-300' : 'text-foreground' },
           { k: 'run', label: 'This run', note: `${formatNumber(totals.runBoxes ?? 0)} boxes since each rep's last payout`, value: formatCurrency(totals.runEarned ?? 0), tone: 'text-foreground' },
+          ...(bonus ? [{
+            k: 'bonus',
+            label: 'Bonus earned · all time',
+            parts: [
+              `${formatCurrency(bonusPaid)} paid`,
+              bonusAsked > 0 && `${formatCurrency(bonusAsked)} requested`,
+              `${formatCurrency(bonusHeld)} in wallets`,
+            ].filter(Boolean),
+            value: formatCurrency(bonusEarned),
+            tone: 'text-foreground',
+          }] : []),
         ].map((r) => (
           <li key={r.k} className="flex items-center justify-between gap-3 py-2">
             <span className="min-w-0">
               <span className="block truncate text-[12.5px] text-white/70">{r.label}</span>
               {r.note && <span className="block truncate text-[11px] text-white/45">{r.note}</span>}
+              {/* Three amounts do not fit one phone line: each stays whole and moves down together. */}
+              {r.parts && <span className="flex flex-wrap gap-x-2.5 text-[11px] text-white/45">{r.parts.map((t) => <span key={t} className="whitespace-nowrap">{t}</span>)}</span>}
             </span>
             <span className={clsx('shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums', r.tone)}>{r.value}</span>
           </li>
@@ -1597,6 +1616,22 @@ function BusinessWallet({ totals, items = [], wide = false, isAdmin, applying, o
           title="Since each rep's last payout"
         />
       </dl>
+
+      {bonus && (
+        <p className={clsx('mt-4 hidden flex-wrap items-baseline gap-x-6 gap-y-1 border-t border-white/[0.06] pt-3 text-[11px] text-muted sm:flex', wide && 'lg:order-last lg:mt-3 lg:basis-full')}>
+          <span className="font-medium text-white/70">Sales bonus</span>
+          {[
+            ['Earned · all time', bonusEarned, 'text-foreground'],
+            ['Paid out', bonusPaid, 'text-emerald-300'],
+            ['In wallets', bonusHeld, 'text-foreground'],
+            ...(bonusAsked > 0 ? [['Requested', bonusAsked, 'text-amber-300']] : []),
+          ].map(([label, value, tone]) => (
+            <span key={label} className="whitespace-nowrap">
+              {label} <b className={clsx('ml-1 text-[13px] font-semibold tabular-nums', tone)}>{formatCurrency(value)}</b>
+            </span>
+          ))}
+        </p>
+      )}
 
       {isAdmin && (
         <div className={clsx('mt-auto pt-3 sm:pt-5', wide && 'lg:mt-0 lg:basis-full xl:basis-52 xl:shrink-0 xl:pt-0')}>
@@ -1959,11 +1994,12 @@ function MinNote({ i, request = true }) {
     : <span className="whitespace-nowrap text-[11px] text-muted" title={`To the ${formatCurrency(min)} minimum`}>{formatCurrency(min - avail)} to go</span>;
 }
 
-// The facts line of a card: boxes, fines, then the bonus (this run) or what he earned (all time). A fact
+// The facts line of a card: boxes, fines, then what he earned (all time). The bonus has
+// a line of its own under it (BonusLine). A fact
 // that does not fit moves whole to a second line; none is ever hidden. It used to be one line high with the
 // rest cut off, and on a phone that line was 35-105 px wide, so "−TSh 120,000 fines" and the bonus % were
 // silently gone (audit, 12 Nov 2026). Cards in a row still end level: the grid stretches them.
-function repFacts(i, runView, bonus) {
+function repFacts(i, runView) {
   const run = i.run || {};
   const fines = runView ? (Number(run.penalties) || 0) : (Number(i.penalties) || 0);
   const facts = [
@@ -1971,17 +2007,6 @@ function repFacts(i, runView, bonus) {
   ];
   if (fines > 0) facts.push(<span key="fines" className="text-rose-300">{minusCurrency(fines)} fines</span>);
   if (!runView) facts.push(<span key="earned" title={adjustmentTitle(i)}><EarnedValue i={i} /> earned</span>);
-  else if (Number(bonus?.wallet?.available) > 0) {
-    facts.push(<span key="bonus" className="font-medium text-emerald-300">{formatCurrency(bonus.wallet.available)} bonus in wallet</span>);
-  } else if (Number(bonus?.wallet?.pending) > 0) {
-    facts.push(<span key="bonus" className="font-medium text-amber-300">{formatCurrency(bonus.wallet.pending)} bonus requested</span>);
-  } else if (bonus?.next && (bonus.next.progress > 0 || Number(bonus.sales) > 0)) {
-    facts.push(
-      <span key="bonus" title={`${formatCurrency(bonus.next.remaining)} more sales → ${formatCurrency(bonus.next.bonusAmount)} bonus`}>
-        <b className="font-semibold text-sky-300">{bonus.next.progress}%</b> to next bonus
-      </span>,
-    );
-  }
   return facts;
 }
 
@@ -2001,7 +2026,7 @@ function RepTile({ i, runView, leads, bonus, usualMin, onTime, onOpen, phone }) 
   const { offCommission, avail, min, show, ready, pct } = minState(i);
   const ownMin = show && usualMin != null && min !== usualMin;
   const requested = Number(i.pendingRequests) || 0;
-  const facts = repFacts(i, runView, bonus);
+  const facts = repFacts(i, runView);
   const bar = show ? (
     <span className="block h-1 min-w-[48px] flex-1 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
       <span className={clsx('block h-full rounded-full transition-[width] duration-700 ease-out', ready ? 'bg-emerald-400' : 'bg-emerald-400/50')} style={{ width: `${pct}%` }} />
@@ -2053,6 +2078,7 @@ function RepTile({ i, runView, leads, bonus, usualMin, onTime, onOpen, phone }) 
               {onTimeText}
             </span>
           </span>
+          <BonusLine b={bonus} className="mt-1" />
           {(requested > 0 || offCommission || show || minTag) && (
             <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <MinNote i={i} />
@@ -2092,6 +2118,7 @@ function RepTile({ i, runView, leads, bonus, usualMin, onTime, onOpen, phone }) 
           {factLine}
           <ChevronRight className="h-3.5 w-3.5 shrink-0 text-faint transition group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden="true" />
         </span>
+        <BonusLine b={bonus} className="mt-2 border-t border-white/[0.06] pt-2" />
       </span>
     </button>
   );
@@ -2278,6 +2305,9 @@ function RepSheet({ i, bonus, onTime, leads, isAdmin, onClose, onOpenWithdrawal,
     retry: false,
   });
   const profile = profileQ.data;
+  // A rep who left is not on the bonus list; their profile still carries the record.
+  const past = profile?.bonus;
+  const repBonus = bonus || (past && (past.configured || Number(past.record?.earned) > 0) ? past : null);
   const withdrawals = wdQ.data?.data || [];
   const waiting = withdrawals.filter(isWaiting).length;
   const fineRows = finesQ.data?.data || [];
@@ -2377,6 +2407,15 @@ function RepSheet({ i, bonus, onTime, leads, isAdmin, onClose, onOpenWithdrawal,
           // Open sections on the sheet, a hairline between them, like the rep's own Wallet: the wallet above is
           // the one card; only the two rings keep theirs, side by side.
           <div className="divide-y divide-white/[0.06] [&>*]:py-6 [&>*:last-child]:pb-0">
+            {/* The bonus first, with what was earned and paid before the count last started again. */}
+            {repBonus && (
+              <section>
+                <h3 className="mb-3 text-sm font-semibold text-foreground">Sales bonus</h3>
+                <BonusRecord b={repBonus}>
+                  {repBonus.configured && <BonusBar b={repBonus} sharedStart={null} />}
+                </BonusRecord>
+              </section>
+            )}
             {profile && <RepPerformance p={profile} />}
             {profileQ.isLoading && <p className="text-center text-xs text-muted">Loading performance…</p>}
             {/* The run in progress: since he was last paid. Earned − fines + brought forward = available. */}
@@ -2402,7 +2441,6 @@ function RepSheet({ i, bonus, onTime, leads, isAdmin, onClose, onOpenWithdrawal,
                   sub={run.lastPayout ? formatDate(run.lastPayout.at) : undefined}
                 />
               </dl>
-              {bonus && <BonusBar b={bonus} sharedStart={null} />}
             </section>
             {(hasBrands || hasRecord) && (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -2595,10 +2633,10 @@ function RepBoard({ items, bonus, onTime, isAdmin }) {
   const q = query.trim().toLowerCase();
   if (q) rows = rows.filter((i) => `${i.name || ''} ${i.code || ''}`.toLowerCase().includes(q));
 
-  // The bonus keeps a run of its own; only reps on a configured bonus get it.
-  const bonusFor = new Map((bonus || []).filter((b) => b.configured).map((b) => [b.salesRepId, b]));
-  const showBonus = runView && bonusFor.size > 0;
-  const starts = [...bonusFor.values()].map((b) => new Date(b.cycleStart).getTime());
+  // The bonus keeps a run of its own; only reps on a configured bonus get it, or one who earned it before.
+  const bonusFor = new Map((bonus || []).filter((b) => b.configured || Number(b.record?.earned) > 0).map((b) => [b.salesRepId, b]));
+  const showBonus = bonusFor.size > 0;
+  const starts = [...bonusFor.values()].filter((b) => b.configured).map((b) => new Date(b.cycleStart).getTime());
   const sharedStart = starts.length && starts.every((t) => t === starts[0]) ? starts[0] : null;
   // The minimum most reps are on is named once, under the cards (in both views); a card on a different one
   // names its own beside its bar.
@@ -2621,7 +2659,7 @@ function RepBoard({ items, bonus, onTime, isAdmin }) {
   const footer = [
     runView && 'a run closes when a rep is paid',
     sharedMin > 0 ? `minimum ${formatCurrency(sharedMin)}` : usualMin > 0 ? `minimum ${formatCurrency(usualMin)} unless the card names another` : null,
-    showBonus && `sales bonus counted ${sharedStart ? `from ${formatDate(new Date(sharedStart))}` : 'per rep'}, into the wallet`,
+    runView && starts.length > 0 && `sales bonus counted ${sharedStart ? `from ${formatDate(new Date(sharedStart))}` : 'per rep'}, into the wallet`,
   ].filter(Boolean).join(' · ');
   const upper = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -2919,6 +2957,7 @@ function AdminView({ embedded = false }) {
   const wallet = (
     <BusinessWallet
       totals={summary.totals}
+      bonus={bonusRun?.totals}
       items={items}
       wide
       isAdmin={isAdmin}

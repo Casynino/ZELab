@@ -7,7 +7,7 @@ import clsx from 'clsx';
 import {
   ArrowLeft, Package, Timer, Wallet, AlertTriangle, TrendingUp, History,
   ShieldCheck, ShieldAlert, Power, Trash2, CheckCircle2, Clock, Undo2, ClipboardList,
-  Boxes, ChevronRight, Mail, Phone, MapPin, Calendar, Coins, PackagePlus, Pencil, MessageCircle, Gauge, UserX,
+  Boxes, ChevronRight, Mail, Phone, MapPin, Calendar, Coins, PackagePlus, Pencil, MessageCircle, Gauge, UserX, Trophy,
 } from 'lucide-react';
 import api, { unwrap, apiError } from '@/lib/api';
 import { pageQueries } from '@/lib/pageQueries';
@@ -23,6 +23,7 @@ import RegionPicker from '@/components/RegionPicker';
 import { repRegions } from '@/lib/repRegions';
 import OrderDetailModal from '@/components/OrderDetail';
 import ProgressRows from '@/components/ProgressRows';
+import BonusRecord from '@/components/BonusRecord';
 import WithdrawalNote, { PayoutHistory, withdrawalState } from '@/components/WithdrawalNote';
 import { TrendChart } from '@/components/charts';
 import {
@@ -737,6 +738,7 @@ export default function SalesRepProfile() {
   const hasPenalties = c.penalties > 0 || (c.penaltyBreakdown?.length > 0);
   // The profile calls the minimum `threshold`; withdrawalState reads either.
   const withdrawals = wd?.data || [];
+  const hasBonus = Boolean(data.bonus && (data.bonus.configured || Number(data.bonus.record?.earned) > 0));
   const latestPayout = withdrawals[0] || null;
   const payoutState = withdrawalState({ commission: c, latest: latestPayout, firstName: rep.name?.split(' ')[0] || '' });
   const showPayoutNote = ['pending', 'approved', 'paid', 'rejected'].includes(payoutState.key);
@@ -866,6 +868,12 @@ export default function SalesRepProfile() {
                 Commission earned {period === 'all' ? 'in total' : 'in this period'}:{' '}
                 <span className="font-semibold text-emerald-400">{formatCurrency(perf.commissionEarned)}</span>
                 {perf.net == null && <> · Revenue {formatCurrency(perf.revenue)}</>}
+                {/* The bonus is its own pot and has no period of its own, so it is named only for all time. */}
+                {period === 'all' && hasBonus && (
+                  <> · Bonus earned in total:{' '}
+                    <span className="whitespace-nowrap font-semibold text-emerald-400">{formatCurrency(data.bonus.record?.earned || 0)}</span>
+                  </>
+                )}
               </p>
             )}
           </Section>
@@ -1129,6 +1137,13 @@ export default function SalesRepProfile() {
             )}
             {c.pendingRequests > 0 && <p className="mt-2 text-xs text-amber-400">{formatCurrency(c.pendingRequests)} in pending withdrawal requests.</p>}
           </Section>
+          )}
+
+          {/* The bonus count starts again at zero after each withdrawal (the bar above); this keeps what came before. */}
+          {hasBonus && (
+            <Section icon={Trophy} title="Sales bonus">
+              <BonusRecord b={data.bonus} narrow />
+            </Section>
           )}
 
           {/* ── Payouts ──
