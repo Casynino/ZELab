@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import signInScreen from './scene.vite.js';
 
 // Which vendor file a package goes in. Named one by one on purpose: the old
 // list form let Rollup pull recharts' own helpers into the charts file —
@@ -28,7 +29,7 @@ function vendorChunk(id) {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), signInScreen()],
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },

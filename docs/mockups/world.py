@@ -1,4 +1,5 @@
-"""The sign-in scene, rendered as a looping film.
+"""The sign-in scene, rendered as pictures. Since 14 Dec 2026 the page draws this world live (world_web.py takes
+it apart into client/src/scene/world.json); run that after any change here. What is written here is the poster.
 
 Nino, 9 Nov 2026, holding up bongolife.app, BlueWave and Super Drive: the
 whole page should be the scene — the map, the road, the bike, the lorries
@@ -12,9 +13,9 @@ mockups (r3d.py): one night at the Lab, a road out to the regions, a coast.
     python3 docs/mockups/world.py --loop portrait        the full loop (minutes)
     python3 docs/mockups/world.py --loop landscape
 
-Writes into client/src/assets/scene/ (needs ffmpeg):
-    portrait.mp4, portrait-poster.webp      phones (840 x 1680)
-    landscape.mp4, landscape-poster.webp    computers (1600 x 900)
+Writes into client/src/assets/scene/:
+    portrait-poster.webp      phones (840 x 1680)
+    landscape-poster.webp     computers (1600 x 900)
 
 Everything periodic divides the loop exactly, so it joins without a seam: a
 lorry takes the whole loop to run the road, the second one is half a loop
@@ -25,7 +26,7 @@ Units are arbitrary; a lorry is ~420 long. X runs along the dock, Z runs away
 from it, Y is up.
 """
 
-import math, os, sys, argparse, time, random, subprocess
+import math, os, sys, argparse, time, random
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1019,7 +1020,6 @@ def main():
     ap.add_argument("--preview", choices=CAMS.keys())
     ap.add_argument("--loop", choices=CAMS.keys())
     ap.add_argument("--frames", type=int, default=240)
-    ap.add_argument("--fps", type=int, default=10)
     ap.add_argument("--t", type=float, default=0.0)
     ap.add_argument("--dump", help="also keep every frame as a PNG in this folder, for cutting a video later")
     a = ap.parse_args()
@@ -1041,20 +1041,9 @@ def main():
                 print(f"  {i}/{a.frames}  {time.time() - t0:.0f}s", flush=True)
         poster = os.path.join(OUT, f"{a.loop}-poster.webp")
         frames[0].save(poster, "WEBP", quality=80, method=6)
-        # About 0.4 MB. It was an animated WebP of 3.4 MB, which choked the sign-in on a weak line (14 Dec 2026).
-        p = os.path.join(OUT, f"{a.loop}.mp4")
-        w, h = frames[0].size
-        ff = subprocess.Popen(
-            ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(a.fps), "-i", "-",
-             "-an", "-c:v", "libx264", "-preset", "veryslow", "-tune", "animation", "-crf", "33", "-g", str(a.frames),
-             "-pix_fmt", "yuv420p", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-colorspace", "bt709",
-             "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", p], stdin=subprocess.PIPE)
-        for f in frames:
-            ff.stdin.write(f.convert("RGB").tobytes())
-        ff.stdin.close()
-        if ff.wait():
-            sys.exit("ffmpeg could not write the film")
-        print(f"{p}  {os.path.getsize(p) / 1048576:.2f} MB   poster {os.path.getsize(poster) / 1024:.0f} KB   {time.time() - t0:.0f}s")
+        # The sign-in page no longer plays a film: it draws this world itself (world_web.py, 14 Dec 2026). The poster is
+        # what a device that cannot draw it shows. For a video, --dump the frames and cut them with ffmpeg.
+        print(f"{poster}  {os.path.getsize(poster) / 1024:.0f} KB   {time.time() - t0:.0f}s")
 
 
 if __name__ == "__main__":

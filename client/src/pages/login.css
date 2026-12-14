@@ -1,112 +1,22 @@
-/* The sign-in scene: Hao Labs' corner of Tanzania, moving.
-
-   Nino, 10 Nov 2026: one animated, video-like picture across the WHOLE page,
-   like the site he pointed at — the map, the road, the port, the bike. The
-   picture itself is rendered by docs/mockups/world.py (see Login.jsx); this
-   file only places it, drifts it, and keeps the words readable over it.
-
-   Everything animated here is a transform or an opacity: the compositor's
-   work, not the main thread's. The film's own frames are the one real cost,
-   and they decode off the main thread too. */
+/* The sign-in page. What the first paint needs — the moving scene's place, the logo, the words, the button
+   (#scene-hold, .si-*, .ls-vignette) — is styled inside index.html, so it is there before this file is. This one
+   has the still picture for a device that cannot draw the scene, and the pop-up. */
 
 .ls {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: #070606;
+  background: #2c0f0d;
 }
 
-/* The poster and the film are the same frame, so the film can fade in over
-   the poster without a jump. Both drift together — a slow push in and back,
-   the camera breathing — because they share the one animation from the same
-   moment. The 3% bleed is the room the drift needs at the edges. */
-.ls-film {
-  position: absolute;
-  inset: -3%;
-  display: block;
-  will-change: transform;
-  animation: ls-breathe 38s ease-in-out infinite alternate;
-}
-
-/* On a computer the words take the top band, so the picture sits a little
-   lower. The strip that leaves along the top is painted the sky's own colour
-   (the poster's top row), or it shows as a black bar. */
-@media (min-width: 768px) and (orientation: landscape) {
-  .ls { background: #491612; }
-  .ls-film { inset: 6% -3% -3% -3%; }
-}
-
-.ls-film img,
-.ls-film video {
+.ls > img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 50%;
 }
-
-/* A phone held upright: the words — logo, one line, the button and the install
-   link — take the top band, and the picture starts under them. Without this the
-   link sat on the market's roof (Nino, 10 Nov 2026: the log in is "destroying
-   the design and it hides the building"). The picture is held to the top of its
-   box so the same sky meets the strip above it on every phone, tall or short,
-   and that strip is painted the sky's own colour (the portrait poster's top
-   row) so there is no seam. */
-@media (orientation: portrait) {
-  .ls { background: #2c0f0d; }
-  .ls-film { inset: 2% -3% -3% -3%; }
-  .ls-film img,
-  .ls-film video { object-position: 50% 0; }
-}
-
-@keyframes ls-breathe {
-  from { transform: scale(1) translate3d(0, 0, 0); }
-  to { transform: scale(1.06) translate3d(-1.2%, 1%, 0); }
-}
-
-.ls-moving {
-  opacity: 0;
-  transition: opacity 1.4s ease;
-}
-
-.ls-moving.is-ready { opacity: 1; }
-
-/* Dark where the words are, clear where the picture is. The brand and the
-   button sit in the top third at every size now, the footer along the
-   bottom, so one pair of gradients serves a phone and a computer. It is kept
-   light in the middle so the plane flying through the sky stays visible. */
-.ls-vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(to bottom, rgba(5, 4, 4, 0.72) 0%, rgba(5, 4, 4, 0.42) 22%, rgba(5, 4, 4, 0.16) 40%, transparent 54%, transparent 86%, rgba(5, 4, 4, 0.6) 100%),
-    radial-gradient(130% 90% at 50% 62%, transparent 55%, rgba(5, 4, 4, 0.42) 100%);
-}
-
-/* A phone held upright: the picture's red dawn glow lands exactly behind the
-   button, and read as "a big red shape around it" (Nino, 10 Nov 2026, twice).
-   So the band the words sit in is taken down to near-black, and the picture
-   comes up out of the dark underneath it — the button and the logo stand on a
-   clean ground, the scene still starts where it did. */
-@media (orientation: portrait) {
-  .ls-vignette {
-    background:
-      linear-gradient(to bottom, rgba(5, 4, 4, 0.84) 0%, rgba(5, 4, 4, 0.82) 24%, rgba(5, 4, 4, 0.66) 36%, rgba(5, 4, 4, 0.34) 46%, rgba(5, 4, 4, 0.1) 56%, transparent 64%, transparent 86%, rgba(5, 4, 4, 0.6) 100%),
-      radial-gradient(130% 90% at 50% 62%, transparent 55%, rgba(5, 4, 4, 0.42) 100%);
-  }
-}
-
-/* Everything on the page arrives from below, each a moment after the last
-   (--rd is that moment). */
-.ls-up {
-  animation: ls-rise 0.65s cubic-bezier(0.2, 0.7, 0.3, 1) both;
-  animation-delay: var(--rd, 0s);
-}
-
-@keyframes ls-rise { from { opacity: 0; transform: translateY(16px); } }
 
 /* The sign-in pop-up. Small, smooth, quick — a premium feel is made of
    timing, not of effects (Nino, 10 Nov 2026: "nice animation if you can, but
@@ -146,6 +56,5 @@
 @keyframes ls-fade-out { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ls-film { animation: none; }
-  .ls-up, .ls-pop, .ls-gate, .ls-card, .ls-card-x, .ls-field { animation-duration: 0.01ms; animation-delay: 0s; }
+  .ls-pop, .ls-gate, .ls-card, .ls-card-x, .ls-field { animation-duration: 0.01ms; animation-delay: 0s; }
 }

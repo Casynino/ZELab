@@ -145,16 +145,3 @@ export function shouldWarm(connection) {
   if (connection.saveData) return false;
   return !['slow-2g', '2g'].includes(connection.effectiveType);
 }
-
-// The sign-in page's moving film is 0.4 MB (the poster, ~40 KB, is the same
-// picture standing still). It comes last, after the poster and the two home
-// pages' files, and only on a line that carries it easily: never with data
-// saver, never on 2G or what the browser calls 3G. A browser that does not say
-// (iPhone) is judged by `tookMs`, how long those smaller files took to come.
-export const SLOW_LINE_MS = 5000;
-export function shouldPlayFilm(connection, tookMs = 0) {
-  if (tookMs > SLOW_LINE_MS) return false;
-  if (!connection) return true;
-  if (connection.saveData) return false;
-  return !['slow-2g', '2g', '3g'].includes(connection.effectiveType);
-}

@@ -84,14 +84,124 @@
       media="print"
       onload="this.media = 'all'"
     />
+    <script>
+      // Is a sign-in on its way? Nobody signed in on this device, or the last touch was over an hour ago
+      // (lib/idle.js signs them out). It only picks the first picture; the app and the server decide the rest.
+      (function () {
+        var out = true;
+        try {
+          var at = Number(localStorage.getItem('haostock.lastActive')) || 0;
+          out = !localStorage.getItem('haostock.accessToken') || (at > 0 && Date.now() - at > 3600000);
+        } catch (e) { /* storage blocked: nobody can be signed in */ }
+        if (out && !/^\/nino(\/|$)/.test(location.pathname)) document.documentElement.className = 'booting';
+      })();
+    </script>
+    <style>
+      @font-face { font-family: 'Inter Start'; font-weight: 400; src: url(%INTER_400%) format('woff2'); }
+      @font-face { font-family: 'Inter Start'; font-weight: 600; src: url(%INTER_600%) format('woff2'); }
+      html { background: #0a0a0b; }
+      body { margin: 0; }
+      .boot-logo { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #0a0a0b; }
+      .boot-logo img { width: 132px; height: auto; }
+      #boot, #scene-hold { display: none; }
+      html.scene #scene-hold { display: block; }
+      /* Shown when all of it can be drawn (the script after #boot): the picture, the logo and the letters in one step. */
+      html.booting:not(.ready) #boot, html.booting:not(.ready) #scene-hold { opacity: 0; }
+      html.booting #boot { display: block; position: fixed; inset: 0; z-index: 40; overflow: hidden; }
+      /* Until the hand-over, what the app draws (its loading ring, its own copy of the words) waits unseen. */
+      html.booting #root { visibility: hidden; }
+      #scene-hold { position: fixed; top: 0; left: 0; right: 0; height: 100%; height: 100lvh; z-index: 0; overflow: hidden; background: linear-gradient(#0d0504, #2c0f0d 24%, #2a1c1a 40%, #1e2236); }
+      #scene { display: block; width: 100%; height: 100%; }
+      /* Dark where the words are, clear where the picture is. The brand and the button sit in the top third at every
+         size, the footer along the bottom. Kept light in the middle so the plane stays visible. */
+      #scene-hold > i, .ls-vignette { position: absolute; inset: 0; pointer-events: none; background:
+        linear-gradient(to bottom, rgba(5,4,4,.72) 0%, rgba(5,4,4,.42) 22%, rgba(5,4,4,.16) 40%, transparent 54%, transparent 86%, rgba(5,4,4,.6) 100%),
+        radial-gradient(130% 90% at 50% 62%, transparent 55%, rgba(5,4,4,.42) 100%); }
+      /* A phone held upright: the red dawn lands exactly behind the button, and read as "a big red shape around it"
+         (Nino, 10 Nov 2026, twice), so the band the words sit in is taken down to near-black. */
+      @media (orientation: portrait) {
+        #scene-hold > i, .ls-vignette { background:
+          linear-gradient(to bottom, rgba(5,4,4,.84) 0%, rgba(5,4,4,.82) 24%, rgba(5,4,4,.66) 36%, rgba(5,4,4,.34) 46%, rgba(5,4,4,.1) 56%, transparent 64%, transparent 86%, rgba(5,4,4,.6) 100%),
+          radial-gradient(130% 90% at 50% 62%, transparent 55%, rgba(5,4,4,.42) 100%); }
+      }
+      .si-col { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 10vh 20px 64px; padding-top: max(10vh, calc(env(safe-area-inset-top) + 7vh)); color: #fff; }
+      /* Only these words: the sign-in card opens inside .si-col too, and keeps the app's own styles. */
+      .si-bar, .si-line, .si-in, .si-link, .si-foot { margin: 0; padding: 0; border: 0; background: none; color: inherit; line-height: 1.5; font-family: 'Inter Start', Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+      .si-logo { display: block; width: auto; max-width: 100%; height: 64px; margin-bottom: 16px; filter: drop-shadow(0 2px 10px rgba(0,0,0,.4)); }
+      .si-bar { display: none; width: 40px; height: 3px; margin-bottom: 14px; border-radius: 4px; background: #ee3124; }
+      .si-line { max-width: 15rem; margin-bottom: 12px; text-align: center; font-size: 13.5px; font-weight: 400; line-height: 1.375; letter-spacing: .01em; color: rgba(255,255,255,.75); }
+      .si-in { display: inline-flex; align-items: center; height: 40px; padding: 0 8px; border-radius: 4px; font-size: 15px; font-weight: 600; letter-spacing: .02em; cursor: pointer; }
+      .si-in:focus { outline: none; }
+      .si-in:focus-visible { outline: 2px solid rgba(255,255,255,.6); outline-offset: 4px; }
+      .si-in > span { position: relative; display: inline-flex; align-items: center; gap: 8px; padding-bottom: 6px; }
+      .si-in svg { width: 14px; height: 14px; opacity: .8; transition: transform .2s; }
+      .si-in i { position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; border-radius: 9px; background: #ee3124; transition: background-color .2s; }
+      .si-in:hover svg { transform: translateX(2px); }
+      .si-in:hover i { background: #fff; }
+      .si-in.is-waiting i { animation: si-wait .8s ease-in-out infinite alternate; }
+      @keyframes si-wait { from { transform: scaleX(.25); } to { transform: none; } }
+      .si-link { display: inline-flex; align-items: center; height: 44px; margin: -6px 0; padding: 0 8px; font-size: 11.5px; font-weight: 400; letter-spacing: .01em; color: rgba(255,255,255,.5); cursor: pointer; transition: color .2s; text-underline-offset: 4px; }
+      .si-link:hover { color: #fff; text-decoration: underline; }
+      .si-foot { position: absolute; left: 0; right: 0; bottom: 16px; bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; padding: 0 16px; text-align: center; font-size: 12px; line-height: 16px; color: rgba(255,255,255,.45); }
+      .si-by { display: inline-flex; align-items: center; gap: 4px; }
+      .si-by b { font-weight: 600; color: rgba(255,255,255,.75); }
+      .si-by svg { width: 14px; height: 14px; }
+      @media (max-width: 639.98px) { .si-foot { box-sizing: border-box; min-height: 20px; } } /* as tall as its link is for a finger (.tap-phone) */
+      @media (min-width: 640px) { .si-logo { height: 80px; } }
+      @media (min-width: 768px) {
+        .si-col { padding-top: 6vh; }
+        .si-logo { margin-bottom: 20px; }
+        .si-bar { display: block; }
+        .si-line { max-width: none; margin-bottom: 24px; white-space: nowrap; font-size: 1.7rem; font-weight: 600; line-height: 1.15; letter-spacing: -.025em; color: #fff; }
+        .si-line span { color: #ee3124; }
+        .si-in { height: 44px; font-size: 16px; }
+      }
+      @media (min-width: 1024px) { .si-logo { height: 96px; } .si-line { font-size: 2rem; } }
+    </style>
   </head>
   <body>
-    <!-- What shows while the app's code is on its way, instead of a blank screen. React replaces it. -->
-    <div id="root">
-      <div style="min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #0a0a0b">
-        <img src="/brand/zelab-dark.svg" alt="ZELab" width="678" height="264" style="width: 132px; height: auto" />
+    <!-- THE SIGN-IN SCREEN IS IN THIS FILE (Nino, 14 Dec 2026: "when I just open the site it should be playing, no
+         need to load"). Signed out, the first paint is the whole screen: the scene moving, the logo, the words, the
+         button. The app's own code arrives behind it and takes over in place (lib/boot.js, pages/Login.jsx), with the
+         same .si-* styles, so nothing moves when it does. Signed in, none of it runs and the logo shows instead.
+         %SCENE% %LOGO% %INTER_400% %INTER_600% are filled in by scene.vite.js. -->
+    <div id="scene-hold" aria-hidden="true"><canvas id="scene"></canvas><i></i></div>
+    <!-- The scene before the words: the page is read from the top, and the words used to show a blink ahead of it. -->
+    <script>%SCENE%</script>
+    <div id="boot">
+      <div class="si-col">
+        <img class="si-logo" src="%LOGO%" alt="ZELab" width="678" height="264" />
+        <p class="si-bar"></p>
+        <h2 class="si-line">We keep Tanzania <span>stocked.</span></h2>
+        <button id="boot-in" type="button" class="si-in"><span>Log in<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg><i></i></span></button>
+        <span class="si-link" id="boot-app">Get the full-screen app</span>
+        <span class="si-link">How it works</span>
+        <p class="si-foot"><span>The Distribution Chain</span><span class="si-by">by <b>Nino</b><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></svg></span></p>
       </div>
     </div>
+    <script>
+      (function () {
+        var mm = function (q) { return window.matchMedia(q).matches; };
+        // The same question InstallApp.jsx asks: a phone in the hand that has not installed the app yet.
+        if (!(mm('(max-width: 1023px)') && mm('(pointer: coarse)')) || navigator.standalone === true ||
+            mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)') || mm('(display-mode: minimal-ui)')) document.getElementById('boot-app').remove();
+        // Pressed before the app's code is here: remembered, shown, and the card opens the moment it can.
+        document.getElementById('boot-in').onclick = function () { window.__wantsIn = true; this.classList.add('is-waiting'); };
+        // The logo, the letters and the scene's prints are in this file, but each takes a few thousandths of a
+        // second to open. Shown together, or after a third of a second whatever is missing.
+        var show = function () { document.documentElement.classList.add('ready'); };
+        setTimeout(show, 300);
+        try {
+          Promise.all([document.fonts.load("400 12px 'Inter Start'"), document.fonts.load("600 12px 'Inter Start'"),
+            document.querySelector('.si-logo').decode(), window.__scene.drawn]).then(show, show);
+        } catch (e) { show(); }
+      })();
+    </script>
+    <!-- styles -->
+    <div id="root">
+      <div class="boot-logo"><img alt="ZELab" width="678" height="264" /></div>
+    </div>
+    <script>document.querySelector('.boot-logo img').src = document.querySelector('.si-logo').src;</script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

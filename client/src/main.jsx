@@ -13,6 +13,7 @@ import { shouldReloadForChunk } from '@/lib/chunkLoader';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { installBackToClose } from '@/lib/backToClose';
 import { installScrollMemory } from '@/lib/scrollMemory';
+import { endBoot } from '@/lib/boot';
 // The sign-in page's own styles stay in the main stylesheet, ahead of
 // index.css, exactly where they sat before those pages became files of their
 // own — a style that arrived later would win ties it used to lose.
@@ -63,8 +64,13 @@ try {
 
 watchForNewVersion();
 
+// The sign-in page lifts the first screen off as soon as it is drawn (lib/boot.js). If anything else is what the
+// app has to show, it must not stay hidden behind it.
+setTimeout(() => { if (document.getElementById('boot') && document.documentElement.classList.contains('booting')) endBoot(); }, 15_000);
+
 /* The service worker that lets a phone install the app and run it full screen,
-   with no address bar. It caches nothing — see client/public/sw.js. A browser
+   with no address bar, and keeps the front page on the phone so the installed
+   app opens at once. No answer is ever kept — see client/public/sw.js. A browser
    without service workers, or a page opened over plain http on a LAN address,
    simply skips this; the iPhone route does not need it at all. */
 if ('serviceWorker' in navigator) {

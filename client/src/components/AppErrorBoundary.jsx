@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { AlertTriangle } from 'lucide-react';
 import { Button, EmptyState } from '@/components/ui';
 import { forgetCacheAndStop } from '@/lib/persist';
+import { endBoot } from '@/lib/boot';
 
 /** Reload the app — but not with no signal: that only swaps the app for the browser's own "No internet"
  *  page, with nothing to come back to (audit pwa-brand-load-1/-3). */
@@ -48,6 +49,10 @@ export class AppErrorBoundary extends Component {
 
   static getDerivedStateFromError(error) {
     return { error };
+  }
+
+  componentDidCatch() {
+    endBoot();
   }
 
   render() {

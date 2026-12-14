@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from '@/lib/reducedMotion';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { CREATOR_URL } from '@/lib/brand';
@@ -12,12 +11,9 @@ import { useAuth } from '@/context/AuthContext';
 import { Input } from '@/components/ui';
 import { InstallButton } from '@/components/InstallApp';
 import { RESTRICTED_KEY } from '@/lib/api';
-import { shouldPlayFilm } from '@/lib/chunkLoader';
-import { pages, warmList } from '@/lib/pages';
+import { endBoot, scene, LOGO } from '@/lib/boot';
 import portraitPoster from '@/assets/scene/portrait-poster.webp';
 import landscapePoster from '@/assets/scene/landscape-poster.webp';
-import portraitFilm from '@/assets/scene/portrait.mp4';
-import landscapeFilm from '@/assets/scene/landscape.mp4';
 import HowItWorksVideo from '@/components/HowItWorksVideo';
 import { useBackToClose } from '@/lib/useBackToClose';
 import './login.css';
@@ -67,9 +63,6 @@ function offerToSave(email, password, name) {
    (the input's own 16px text is kept — below that an iPhone zooms the page). */
 const FIELD = '!h-10 !rounded-xl !border-white/10 !bg-white/[0.06] !py-0 !shadow-none placeholder:text-white/25 focus:!border-white/30 focus:!ring-0';
 
-/** The delay before a thing rises into place. */
-const rise = (s) => ({ '--rd': `${s}s` });
-
 /** The place of a line in the form's rise-in: each is a beat after the last. */
 const stagger = (n) => ({ '--i': n });
 
@@ -80,17 +73,8 @@ const stagger = (n) => ({ '--i': n });
  * dark page: his red, his black parts turned white. An SVG, so it is sharp at every
  * size and costs 9 KB. Cut from the PDF by docs/mockups/official_logo.py.
  */
-function Mark({ size = 'md' }) {
-  const big = size === 'lg';
-  return (
-    <img
-      src="/brand/zelab-dark.svg"
-      alt="ZELab"
-      width="678"
-      height="264"
-      className={`w-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)] ${big ? 'h-16 sm:h-20 lg:h-24' : 'h-20 sm:h-24'}`}
-    />
-  );
+function Mark({ logoRef }) {
+  return <img ref={logoRef} className="si-logo" src={LOGO} alt="ZELab" width="678" height="264" />;
 }
 
 // ── The scene ────────────────────────────────────────────────────────────────
@@ -110,17 +94,14 @@ function Mark({ size = 'md' }) {
    inner boxes, on the pallets, the forklift, the racking, in people's hands,
    on the bike, outside every depot and on the market stalls.
 
-   240 frames, a 24-second loop. Until 14 Dec 2026 it was an animated WebP of
-   3.4 MB, and an iPhone fetched both the tall and the wide one, 7 MB each time
-   the page opened, and went on fetching them after sign-in, under the first
-   screen's own figures. Nino: "the page is taking forever", "it says building
-   for 30 seconds". Now it is a 0.4 MB MP4 per way of holding the phone, only
-   the one in use is fetched, and a <video> really stops when it is told to. */
+   Until 14 Dec 2026 it was a film. It had to arrive before it could move, and on a weak line it came late or
+   never ("the pic delays, then a pic with no video, then the video"; "on a PC it is like a stuck picture").
+   Nino: "no need to load, it should be part of the thing, moving all the time". So the page draws it now:
+   src/scene, inside index.html itself, already moving at the first paint. This page only keeps it going, and
+   stops it on the way in. */
 
-const SCENE = {
-  portrait: { poster: portraitPoster, film: portraitFilm },
-  landscape: { poster: landscapePoster, film: landscapeFilm },
-};
+// The still pictures, for the rare device whose browser cannot draw the scene.
+const STILL = { portrait: portraitPoster, landscape: landscapePoster };
 
 const UPRIGHT = '(orientation: portrait)';
 const isUpright = () => window.matchMedia(UPRIGHT).matches;
@@ -136,60 +117,20 @@ function useUpright() {
   return upright;
 }
 
-function Film({ src, ready, onReady }) {
-  const ref = useRef(null);
-  // The address is set and taken back here, not in the markup: emptying it and calling load() is what makes
-  // every browser, Safari too, drop a download half way.
-  useEffect(() => {
-    const v = ref.current;
-    v.defaultMuted = true;
-    v.muted = true; // before play(), or an iPhone refuses to start it
-    v.src = src;
-    // Refused (an iPhone on Low Power Mode): the poster under it is the page.
-    v.play().catch(() => {});
-    return () => {
-      v.pause();
-      v.removeAttribute('src');
-      v.load();
-    };
-  }, [src]);
-  return (
-    <div className={`ls-film ls-moving${ready ? ' is-ready' : ''}`}>
-      <video ref={ref} loop muted playsInline preload="auto" tabIndex={-1} disablePictureInPicture onPlaying={onReady} />
-    </div>
-  );
-}
-
-function Scene({ hold = false }) {
-  const { poster, film } = SCENE[useUpright() ? 'portrait' : 'landscape'];
-  const [posterIn, setPosterIn] = useState(false);
-  const [start, setStart] = useState(false);
-  const [playing, setPlaying] = useState(null); // the film on screen, by its address
-  const opened = useRef(performance.now());
-  const still = useReducedMotion();
-  // The poster first, always. Then the two home pages' files, so the screen after sign-in is ready. The film
-  // last, if those came quickly (lib/chunkLoader.js shouldPlayFilm): on a slow line the poster is the page.
-  useEffect(() => {
-    if (still || !posterIn || start || !shouldPlayFilm(navigator.connection)) return undefined;
-    let gone = false;
-    const homes = warmList(null).map((name) => pages.load(name, { ahead: true }).catch(() => {}));
-    Promise.all(homes).then(() => {
-      if (!gone && shouldPlayFilm(navigator.connection, performance.now() - opened.current)) setStart(true);
-    });
-    return () => { gone = true; };
-  }, [still, posterIn, start]);
-  // From the moment the card opens the line belongs to the sign-in: a film still arriving is dropped, one
-  // already playing stays. Leaving the page drops it too (Film's own clean-up).
-  const ready = playing === film;
-  const showFilm = start && !(hold && !ready);
+function Scene() {
+  const [failed, setFailed] = useState(false);
+  const still = STILL[useUpright() ? 'portrait' : 'landscape'];
+  useLayoutEffect(() => {
+    const s = scene();
+    s.onfail = () => setFailed(true);
+    s.start();
+    setFailed(s.failed);
+    return () => { s.onfail = null; s.stop(); };
+  }, []);
+  if (!failed) return null;
   return (
     <div className="ls" aria-hidden="true">
-      <div className="ls-film">
-        <img src={poster} alt="" width="1600" height="900" decoding="async" fetchpriority="high" onLoad={() => setPosterIn(true)} />
-      </div>
-      {/* Somebody who has asked their phone to stop moving things gets the
-          poster alone — it is a picture, not information. */}
-      {showFilm && <Film key={film} src={film} ready={ready} onReady={() => setPlaying(film)} />}
+      <img src={still} alt="" width="1600" height="900" />
       <div className="ls-vignette" />
     </div>
   );
@@ -202,7 +143,7 @@ function Scene({ hold = false }) {
  * it opens the card over a dimmed screen (Escape, the X, or a tap outside
  * closes it) — on a phone and on a computer alike.
  */
-function Gate({ children, defaultOpen = false, onOpenChange }) {
+function Gate({ children, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
   const [closing, setClosing] = useState(false);
   const timer = useRef(0);
@@ -216,7 +157,6 @@ function Gate({ children, defaultOpen = false, onOpenChange }) {
     timer.current = window.setTimeout(() => { setOpen(false); setClosing(false); }, 160);
   }, []);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
   // A reason that arrives after the page is drawn (the session check on opening was refused) opens the card too.
   useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen]);
   // Phone/browser Back closes the card, like every other window, instead of leaving the site (navigation-1b).
@@ -249,17 +189,16 @@ function Gate({ children, defaultOpen = false, onOpenChange }) {
       <button
         type="button"
         onClick={openGate}
-        style={rise(0.5)}
-        className="ls-up group inline-flex h-10 cursor-pointer items-center rounded px-2 text-[15px] font-semibold tracking-[0.02em] text-white outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/60 md:h-11 md:text-base"
+        className="si-in"
       >
         {/* No pill, no glow (Nino, 10 Nov 2026, four times). The words and the
             arrow are ONE pair, centred as one, with one thin red line under
             the pair — not under the words alone, which left the arrow hanging
             outside it and the whole thing looking off-centre. */}
-        <span className="relative inline-flex items-center gap-2 pb-1.5">
+        <span>
           Log in
-          <ArrowRight className="h-3.5 w-3.5 text-white/80 transition-transform duration-200 group-hover:translate-x-0.5" />
-          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[1.5px] rounded-full bg-brand-500 transition-colors duration-200 group-hover:bg-white" />
+          <ArrowRight />
+          <i aria-hidden="true" />
         </span>
       </button>
 
@@ -270,8 +209,7 @@ function Gate({ children, defaultOpen = false, onOpenChange }) {
           nothing on a computer or once the app is installed. */}
       <InstallButton
         render={(openSheet) => (
-          <button type="button" onClick={openSheet} style={rise(0.68)}
-            className="ls-up -my-1.5 inline-flex h-11 cursor-pointer items-center px-2 text-[11.5px] tracking-[0.01em] text-white/50 underline-offset-4 transition hover:text-white hover:underline">
+          <button type="button" onClick={openSheet} className="si-link">
             Get the full-screen app
           </button>
         )}
@@ -279,10 +217,7 @@ function Gate({ children, defaultOpen = false, onOpenChange }) {
 
       {/* The rep guide film: every step from log in to getting paid, about 50 seconds. Downloaded only when
           tapped. Same quiet style as the line above it. */}
-      <HowItWorksVideo
-        style={rise(0.78)}
-        className="ls-up -my-1.5 inline-flex h-11 cursor-pointer items-center px-2 text-[11.5px] tracking-[0.01em] text-white/50 underline-offset-4 transition hover:text-white hover:underline"
-      />
+      <HowItWorksVideo className="si-link" />
 
       <div
         onClick={(e) => e.target === e.currentTarget && close()}
@@ -316,9 +251,9 @@ function Gate({ children, defaultOpen = false, onOpenChange }) {
 function Credit() {
   return (
     <a href={CREATOR_URL} target="_blank" rel="noopener noreferrer"
-      className="tap-phone group inline-flex items-center gap-1 text-white/45 transition-colors hover:text-white">
-      by <span className="font-semibold text-white/75 transition-colors group-hover:text-brand-500">Nino</span>
-      <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      className="si-by tap-phone group transition-colors hover:text-white">
+      by <b className="transition-colors group-hover:!text-brand-500">Nino</b>
+      <ArrowUpRight className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
     </a>
   );
 }
@@ -330,7 +265,8 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showPwd, setShowPwd] = useState(false);
-  const [cardOpen, setCardOpen] = useState(false);
+  const logo = useRef(null);
+  const [pressed, setPressed] = useState(false); // Log in, pressed on the first screen before this page was here
   // The answer to the sign-in was lost on the way and it is being asked again (lib/noAnswer.js).
   const [retrying, setRetrying] = useState(false);
   // Back to the whole address the person was sent here from, tab and filters included (navigation-8).
@@ -356,6 +292,19 @@ export default function Login() {
     if (loading) return;
     try { const s = sessionStorage.getItem(RESTRICTED_KEY); if (s) setRestricted(JSON.parse(s)); } catch { /* private window */ }
   }, [loading]);
+
+  // This page is drawn under the first screen (index.html, #boot), in the same places. Once its logo is ready to
+  // paint, that one is lifted off: one step, nothing moves (lib/boot.js).
+  useEffect(() => {
+    if (!document.getElementById('boot')) { endBoot(); return undefined; }
+    let gone = false;
+    const lift = () => { if (!gone) { gone = true; if (endBoot()) setPressed(true); } };
+    const soon = () => requestAnimationFrame(() => requestAnimationFrame(lift));
+    const ready = logo.current?.decode?.();
+    if (ready) ready.then(soon, soon); else soon();
+    const timer = setTimeout(lift, 2500); // a logo that will not come must not hold the page
+    return () => { gone = true; clearTimeout(timer); };
+  }, []);
 
   if (!loading && isAuthenticated) return <Navigate to={from} replace />;
 
@@ -387,25 +336,22 @@ export default function Login() {
      paints the body the scene's own colour — this one screen runs under the
      phone's clock on purpose. */
   return (
-    <div data-login-scene className="relative isolate min-h-dvh overflow-x-hidden bg-[#070907] text-white">
-      <Scene hold={cardOpen} />
+    <div data-login-scene className="relative isolate min-h-dvh overflow-x-hidden text-white">
+      <Scene />
 
       {/* One centred column at every size: the brand, one line, one button.
           ZELab, the port and the sea fill the rest of the glass, so the
           sections are as short as the words need and the room under them is
           the picture's. */}
       <div className="relative z-10 flex min-h-dvh flex-col">
-        <section className="flex flex-1 flex-col items-center justify-start px-5 pb-16 pt-[max(10vh,calc(env(safe-area-inset-top)_+_7vh))] md:pt-[6vh]">
-          <div className="ls-up mb-4 md:mb-5" style={rise(0.05)}><Mark size="lg" /></div>
-
-          <p className="ls-up mb-3.5 hidden h-[3px] w-10 rounded bg-brand-500 md:block" style={rise(0.18)} />
-          <h2 className="ls-up mb-3 max-w-[15rem] text-balance text-center text-[13.5px] leading-snug tracking-[0.01em] text-white/75 md:mb-6 md:max-w-none md:whitespace-nowrap md:text-[1.7rem] md:font-semibold md:leading-[1.15] md:tracking-tight md:text-white lg:text-[2rem]" style={rise(0.3)}>
-            We keep Tanzania <span className="md:text-brand-500">stocked.</span>
-          </h2>
+        <section className="si-col flex-1">
+          <Mark logoRef={logo} />
+          <p className="si-bar" />
+          <h2 className="si-line">We keep Tanzania <span>stocked.</span></h2>
 
           {/* The reason is shown once, inside the card, and the card opens by itself when there is one (it
               used to appear twice, the top copy half behind the card). */}
-          <Gate defaultOpen={!!restricted} onOpenChange={setCardOpen}>
+          <Gate defaultOpen={!!restricted || pressed}>
             {/* The same frosted glass as the install card (Nino, 10 Nov 2026, on
                 the installed app: the form "looks big and bad, it should match
                 the clean design"): see-through, warm, a title and two fields and
@@ -453,7 +399,7 @@ export default function Login() {
           {/* Pinned to the foot of the screen — "The Distribution Chain by
               Nino", not the company's name again and not "Developed by"
               (Nino, 10 Nov 2026) — so it never prints itself across a carton. */}
-          <p className="absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 px-4 text-center text-xs text-white/45">
+          <p className="si-foot">
             <span>The Distribution Chain</span>
             <Credit />
           </p>

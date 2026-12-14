@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { queryClient } from '@/lib/queryClient';
 import { pages, pageFor, warmList } from '@/lib/pages';
 import { warmInTurn, shouldWarm, isPageLoadError } from '@/lib/chunkLoader';
+import { endBoot } from '@/lib/boot';
 
 // A page's file that could not be fetched even after the one reload main.jsx
 // allows (no signal, say) shows the app's own "couldn't load" card with a
@@ -28,6 +29,10 @@ export class PageLoadBoundary extends Component {
   static getDerivedStateFromProps(props, state) {
     if (props.resetKey !== state.at) return { error: null, at: props.resetKey };
     return null;
+  }
+
+  componentDidCatch() {
+    endBoot(); // the card below must not sit behind the first screen
   }
 
   render() {
