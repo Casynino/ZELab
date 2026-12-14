@@ -132,6 +132,7 @@ function Scene() {
     <div className="ls" aria-hidden="true">
       <img src={still} alt="" width="1600" height="900" />
       <div className="ls-vignette" />
+      <b className="si-edge" />
     </div>
   );
 }
@@ -222,7 +223,7 @@ function Gate({ children, defaultOpen = false }) {
       <div
         onClick={(e) => e.target === e.currentTarget && close()}
         className={open
-          ? `ls-gate fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/30 p-5 pt-[max(calc(env(safe-area-inset-top)+3rem),21vh)] md:items-center md:pt-5${closing ? ' is-closing' : ''}`
+          ? `ls-gate fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#0a0a0b]/30 p-5 pt-[max(calc(env(safe-area-inset-top)+3rem),21vh)] md:items-center md:pt-5${closing ? ' is-closing' : ''}`
           : 'hidden'}
       >
         <div className="ls-pop relative w-full max-w-[19.5rem]">

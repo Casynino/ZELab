@@ -124,6 +124,18 @@
           linear-gradient(to bottom, rgba(5,4,4,.84) 0%, rgba(5,4,4,.82) 24%, rgba(5,4,4,.66) 36%, rgba(5,4,4,.34) 46%, rgba(5,4,4,.1) 56%, transparent 64%, transparent 86%, rgba(5,4,4,.6) 100%),
           radial-gradient(130% 90% at 50% 62%, transparent 55%, rgba(5,4,4,.42) 100%); }
       }
+      /* On a phone the picture melts into the colour the phone paints its own bars with, top and bottom (Nino, 14 Dec
+         2026: "it looks like it has been cut"). Safari fills the space round its bars with the page's background,
+         Chrome and the installed app use theme-color, the launch screen uses the manifest's: all of them are #0a0a0b,
+         and so is the last line of this fade. It is fixed, so it ends where the glass the phone really shows ends
+         (#scene-hold is taller: it runs on behind the bars); the shadow is the same colour for anything below that.
+         It has no background-COLOR on purpose: Safari would tint its bars from it. */
+      .si-edge { display: none; }
+      @media (pointer: coarse), (max-width: 767px) {
+        .si-edge { display: block; position: fixed; inset: 0; pointer-events: none; box-shadow: 0 50vh 0 0 #0a0a0b; background:
+          linear-gradient(to bottom, #0a0a0b 1px, rgba(10,10,11,.86) 18%, rgba(10,10,11,.56) 42%, rgba(10,10,11,.2) 72%, rgba(10,10,11,0)) top / 100% 18% no-repeat,
+          linear-gradient(to top, #0a0a0b 2%, rgba(10,10,11,.9) 16%, rgba(10,10,11,.64) 36%, rgba(10,10,11,.32) 60%, rgba(10,10,11,.1) 82%, rgba(10,10,11,0)) bottom / 100% 30% no-repeat; }
+      }
       .si-col { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; padding: 10vh 20px 64px; padding-top: max(10vh, calc(env(safe-area-inset-top) + 7vh)); color: #fff; }
       /* Only these words: the sign-in card opens inside .si-col too, and keeps the app's own styles. */
       .si-bar, .si-line, .si-in, .si-link, .si-foot { margin: 0; padding: 0; border: 0; background: none; color: inherit; line-height: 1.5; font-family: 'Inter Start', Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
@@ -165,7 +177,7 @@
          button. The app's own code arrives behind it and takes over in place (lib/boot.js, pages/Login.jsx), with the
          same .si-* styles, so nothing moves when it does. Signed in, none of it runs and the logo shows instead.
          %SCENE% %LOGO% %INTER_400% %INTER_600% are filled in by scene.vite.js. -->
-    <div id="scene-hold" aria-hidden="true"><canvas id="scene"></canvas><i></i></div>
+    <div id="scene-hold" aria-hidden="true"><canvas id="scene"></canvas><i></i><b class="si-edge"></b></div>
     <!-- The scene before the words: the page is read from the top, and the words used to show a blink ahead of it. -->
     <script>%SCENE%</script>
     <div id="boot">

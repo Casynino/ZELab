@@ -362,13 +362,9 @@
   pointer-events: none;
 }
 body:has([data-login-scene]) .status-strip { display: none; }
-/* The sign-in screen paints the WHOLE screen — under the clock and the home bar
-   too — with a gradient that is the picture's own colour at its top and at its
-   bottom (the sky under the dark band; the sea under the vignette). In the
-   installed app the picture does not always reach the very edge, and a flat
-   black strip with a hard edge there looked like the screen was cut short
-   (Nino, 10 Nov 2026). The body is left clear so this shows through. */
-html:has([data-login-scene]) { background: linear-gradient(to bottom, #0d0504, #0b0d15) top / 100% 100lvh no-repeat, #0b0d15; }
+/* The sign-in scene covers the screen and melts into html's own #0a0a0b at its top and bottom (.si-edge in
+   index.html), the colour every phone paints its bars with. So html keeps that one colour here too: a different one
+   made the picture look cut off between the bars (Nino, 10 Nov and 14 Dec 2026). The body is left clear. */
 body:has([data-login-scene]) { background-color: transparent; }
 @media print { .status-strip { display: none; } }
 
