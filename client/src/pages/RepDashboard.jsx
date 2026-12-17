@@ -89,10 +89,12 @@ export default function RepDashboard() {
           the screen (owner, 9 Nov 2026). */}
 
       {/* Sales bonus — separate from box commission, so it sits on its own. */}
-      <ProgressRows commission={commission} bonus={bonus} onOpenCommission={() => navigate('/commissions')} />
-
-      {/* A sales competition he is in (18 Dec 2026): one small card, only while there is one. */}
-      <CompetitionCard onOpen={() => navigate('/competition')} />
+      {/* A sales competition he is in (18 Dec 2026): one small card under Earnings and Bonus, in their group and
+          their spacing, only while there is one. */}
+      <div className="space-y-3">
+        <ProgressRows commission={commission} bonus={bonus} onOpenCommission={() => navigate('/commissions')} />
+        <CompetitionCard onOpen={() => navigate('/competition')} />
+      </div>
 
       {/* The withdrawal card lived here, under the balance. A request already
           shows in the payouts list on the Commissions page with its own status,
