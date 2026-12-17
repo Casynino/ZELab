@@ -42,6 +42,7 @@ const NotFound = lazyPage('NotFound');
 // The PDF library (jspdf) and the QR maker come with these two only.
 const InvoiceGenerator = lazyPage('InvoiceGenerator');
 const ProductLabel = lazyPage('ProductLabel');
+const RepCompetition = lazyPage('RepCompetition');
 
 // Sales reps get a personal dashboard; everyone else gets the management one.
 function DashboardRouter() {
@@ -113,6 +114,8 @@ export default function App() {
         <Route path="/returns" element={<Returns />} />
         <Route path="/reps" element={<ProtectedRoute roles={W}><SalesReps /></ProtectedRoute>} />
         <Route path="/reps/:id" element={<ProtectedRoute roles={W}><SalesRepProfile /></ProtectedRoute>} />
+        {/* Sales competitions: a rep's own page; the owner runs them from Reps → Competitions. */}
+        <Route path="/competition" element={<RepOnlyElse to="/reps?tab=competitions"><RepCompetition /></RepOnlyElse>} />
         <Route path="/reorder" element={<ProtectedRoute roles={W}><Navigate to="/inventory?tab=reorder" replace /></ProtectedRoute>} />
         {/* Reports now lives inside Finance */}
         <Route path="/reports" element={<Navigate to="/finance?tab=reports" replace />} />

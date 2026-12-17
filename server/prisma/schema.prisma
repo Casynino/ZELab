@@ -438,11 +438,11 @@ model SalesRepresentative {
   customers             Customer[]
   sales                 Sale[]
   creditSales           CreditSale[]
-  inventoryTransactions InventoryTransaction[] @relation("TxSalesRep")
-  counterpartTxns       InventoryTransaction[] @relation("TxCounterpartyRep")
+  inventoryTransactions InventoryTransaction[]   @relation("TxSalesRep")
+  counterpartTxns       InventoryTransaction[]   @relation("TxCounterpartyRep")
   stocks                RepStock[]
-  transfersTo           StockTransfer[]        @relation("TransferToRep")
-  transfersFrom         StockTransfer[]        @relation("TransferFromRep")
+  transfersTo           StockTransfer[]          @relation("TransferToRep")
+  transfersFrom         StockTransfer[]          @relation("TransferFromRep")
   returns               Return[]
   stockRequests         StockRequest[]
   settlements           Settlement[]
@@ -450,6 +450,8 @@ model SalesRepresentative {
   dailyReports          DailyReport[]
   settlementPenalties   SettlementPenalty[]
   bonusAwards           BonusAward[]
+  competitionEntries    CompetitionParticipant[]
+  competitionResults    CompetitionResult[]
 
   @@index([region])
   @@map("sales_representatives")
@@ -1713,4 +1715,116 @@ model BonusAward {
   @@unique([salesRepId, bonusRuleId, cycleStart])
   @@index([salesRepId])
   @@map("bonus_awards")
+}
+
+// ── Sales competitions (18 Dec 2026) ─────────────────────────────────────────
+// A contest between reps over a stretch of time: the Christmas 2026 one first, any later one set up by the
+// owner without a code change. Nothing here records a sale. The score is READ from the approved settlement
+// sales (Sale + SaleItem, the source commission already uses) that the rep settled inside the window, so a
+// box can never count twice, a cancelled sale stops counting by itself and commission is untouched.
+// Stored: the rules, who takes part (with a private label each), each day's progress report as it stood at
+// the end of that day, and the final results with the prize payments.
+
+enum CompetitionStatus {
+  SCHEDULED // upcoming, live or closing: the clock and startsAt/endsAt decide which
+  FINALIZED // results fixed and kept
+  CANCELLED
+}
+
+model Competition {
+  id            String            @id @default(cuid())
+  name          String
+  description   String?
+  startsAt      DateTime
+  endsAt        DateTime
+  timezone      String            @default("Africa/Dar_es_Salaam")
+  // BOXES (settled boxes) | SALES_VALUE (TSh of settled sales)
+  metric        String            @default("BOXES")
+  // Only these brands' boxes count; empty = every brand.
+  brandIds      String[]          @default([])
+  // To qualify for a prize: total GT (more than) or GTE (at least) the threshold.
+  threshold     Decimal           @default(0) @db.Decimal(16, 2)
+  thresholdRule String            @default("GT")
+  periodRule    String            @default("CUMULATIVE")
+  // [{ position: 1, amount: 50000 }, ...]
+  prizes        Json
+  status        CompetitionStatus @default(SCHEDULED)
+  finalizedAt   DateTime?
+  finalizedById String?
+  cancelledAt   DateTime?
+  cancelledById String?
+  cancelReason  String?
+  createdById   String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  participants CompetitionParticipant[]
+  dailyReports CompetitionDailyReport[]
+  results      CompetitionResult[]
+
+  @@index([status])
+  @@index([startsAt])
+  @@map("competitions")
+}
+
+// A rep in a competition. `alias` is the number other reps see instead of the name ("Competitor #04"):
+// given at random when the rep joins and never changed, so it stays the same all competition long.
+model CompetitionParticipant {
+  id            String              @id @default(cuid())
+  competitionId String
+  competition   Competition         @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  salesRepId    String
+  salesRep      SalesRepresentative @relation(fields: [salesRepId], references: [id], onDelete: Cascade)
+  alias         Int
+  createdAt     DateTime            @default(now())
+
+  @@unique([competitionId, salesRepId])
+  @@unique([competitionId, alias])
+  @@index([salesRepId])
+  @@map("competition_participants")
+}
+
+// One day's progress, as it stood at the end of that day in Dar es Salaam (or at the competition's end).
+// For watching only: it names no daily winner and pays nothing.
+model CompetitionDailyReport {
+  id            String      @id @default(cuid())
+  competitionId String
+  competition   Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  day           String // YYYY-MM-DD, Dar es Salaam
+  asOf          DateTime
+  rows          Json
+  leader        Json?
+  createdAt     DateTime    @default(now())
+
+  @@unique([competitionId, day])
+  @@map("competition_daily_reports")
+}
+
+// The final standing of one rep, written when the competition is finalized. The name is kept with it so the
+// record still reads right if the rep is renamed or removed. A prize is paid once: paidTxnId is the Finance
+// entry that paid it.
+model CompetitionResult {
+  id            String               @id @default(cuid())
+  competitionId String
+  competition   Competition          @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  salesRepId    String?
+  salesRep      SalesRepresentative? @relation(fields: [salesRepId], references: [id], onDelete: SetNull)
+  repName       String
+  repCode       String?
+  alias         Int
+  rank          Int
+  total         Decimal              @db.Decimal(16, 2)
+  qualified     Boolean
+  prizeAmount   Decimal              @default(0) @db.Decimal(14, 2)
+  reachedAt     DateTime?
+  paidAt        DateTime?
+  paidById      String?
+  paidAccountId String?
+  paidTxnId     String?              @unique
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@unique([competitionId, salesRepId])
+  @@index([competitionId, rank])
+  @@map("competition_results")
 }

@@ -36,6 +36,9 @@ export const CHUNKS = {
   Purchases: () => import('@/pages/Purchases'),
   Transfers: () => import('@/pages/Transfers'),
   Reorder: () => import('@/pages/Reorder'),
+  // Sales competitions (18 Dec 2026): the rep's own page, and the owner's tab inside Reps.
+  RepCompetition: () => import('@/pages/RepCompetition'),
+  Competitions: () => import('@/pages/Competitions'),
   // The chart library (recharts, the largest file in the app). The home
   // dashboard draws its figures first and its charts as this arrives.
   charts: () => import('@/components/charts'),
@@ -66,6 +69,7 @@ const ROUTES = {
   '/customers': 'Customers',
   '/returns': 'Returns',
   '/reps': 'SalesReps',
+  '/competition': ({ rep }) => (rep ? 'RepCompetition' : 'SalesReps'),
   '/reports': 'Finance',
   '/profit': 'Finance',
   '/finance': 'Finance',
@@ -95,7 +99,7 @@ export function pageFor(pathname, role) {
 export function warmList(role) {
   if (!role) return ['RepDashboard', 'Dashboard'];
   if (role === SALES_REP) {
-    return ['RepDashboard', 'StockRequests', 'Settlements', 'Commissions', 'Returns', 'Profile', 'DailyReports', 'Notifications'];
+    return ['RepDashboard', 'StockRequests', 'Settlements', 'Commissions', 'Returns', 'Profile', 'DailyReports', 'Notifications', 'RepCompetition'];
   }
   const list = ['Dashboard', 'charts', 'StockRequests', 'Settlements', 'Finance', 'Sales', 'Returns', 'Products', 'Inventory',
     'SalesReps', 'SalesRepProfile', 'Customers', 'Commissions', 'Profile', 'Notifications'];

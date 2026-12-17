@@ -26,6 +26,11 @@ export const pageQueries = {
   dashboardAnalysis: () => ({ queryKey: ['dashboard', 'analysis'], queryFn: dataOf('/dashboard/analysis') }),
   dashboardMe: () => ({ queryKey: ['dashboard', 'me'], queryFn: dataOf('/dashboard/me') }),
   bonusMe: () => ({ queryKey: ['bonus', 'me'], queryFn: dataOf('/commissions/bonus/me') }),
+  // Sales competitions (18 Dec 2026): a rep's own (other reps are numbers) and the owner's (real names).
+  competitionsMine: () => ({ queryKey: ['competitions', 'me'], queryFn: dataOf('/competitions/me') }),
+  competitionMine: (id) => ({ queryKey: ['competitions', 'me', id], queryFn: dataOf(`/competitions/me/${encodeURIComponent(id)}`) }),
+  competitions: () => ({ queryKey: ['competitions', 'all'], queryFn: dataOf('/competitions') }),
+  competition: (id) => ({ queryKey: ['competitions', 'one', id], queryFn: dataOf(`/competitions/${encodeURIComponent(id)}`) }),
 
   // Requests.
   // A rep's own: the waiting ones on their own read, so one can never fall behind the newest hundred, then

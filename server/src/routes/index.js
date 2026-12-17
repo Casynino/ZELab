@@ -40,6 +40,7 @@ router.use('/stock-requests', require('./stockRequests.routes'));
 router.use('/settlements', require('./settlements.routes'));
 router.use('/commissions', require('./commissions.routes'));
 router.use('/penalties', require('./penalties.routes'));
+router.use('/competitions', require('./competitions.routes'));
 router.use('/daily-reports', require('./dailyReports.routes'));
 router.use('/activity', require('./activity.routes'));
 

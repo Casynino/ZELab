@@ -11,6 +11,7 @@ import { pageQueries } from '@/lib/pageQueries';
 import { useAuth } from '@/context/AuthContext';
 import { formatCurrency, formatNumber, formatDateTime } from '@/lib/format';
 import ProgressRows from '@/components/ProgressRows';
+import CompetitionCard from '@/components/CompetitionCard';
 import { timeLeftLabel } from '@/lib/labels';
 import { SETTLEMENT_STATUS_META } from '@/lib/constants';
 import OrderDetailModal from '@/components/OrderDetail';
@@ -89,6 +90,9 @@ export default function RepDashboard() {
 
       {/* Sales bonus — separate from box commission, so it sits on its own. */}
       <ProgressRows commission={commission} bonus={bonus} onOpenCommission={() => navigate('/commissions')} />
+
+      {/* A sales competition he is in (18 Dec 2026): one small card, only while there is one. */}
+      <CompetitionCard onOpen={() => navigate('/competition')} />
 
       {/* The withdrawal card lived here, under the balance. A request already
           shows in the payouts list on the Commissions page with its own status,

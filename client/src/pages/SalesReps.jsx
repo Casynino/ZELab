@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -8,11 +8,12 @@ import api, { unwrap, apiError } from '@/lib/api';
 import { pageQueries, keepOnPageTurn } from '@/lib/pageQueries';
 import { formatCurrency, formatNumber, formatDate, fromNow, initials } from '@/lib/format';
 import RegionPicker from '@/components/RegionPicker';
+import { lazyPart, PageLoadBoundary } from '@/components/LazyPage';
 import { repRegions } from '@/lib/repRegions';
 import { useAuth } from '@/context/AuthContext';
 import { ROLES } from '@/lib/constants';
 import {
-  PageHeader, Card, PageSpinner, EmptyState, LoadError, Button, Modal, Field, Select, NumberInput, Pagination, Input,
+  PageHeader, PageTabs, Card, PageSpinner, EmptyState, LoadError, Button, Modal, Field, Select, NumberInput, Pagination, Input,
 } from '@/components/ui';
 
 // A readable password the owner can read out or send: no 0/O, 1/l/I, 10 characters.
@@ -398,7 +399,26 @@ function RepCard({ r, st, g, b, showBonus, i, onOpen }) {
   );
 }
 
+// Sales competitions live inside Reps as a tab, for the owner only (18 Dec 2026). Its own file, loaded when opened.
+const Competitions = lazyPart('Competitions');
+const REP_TABS = [['reps', 'Reps'], ['competitions', 'Competitions']];
+
 export default function SalesReps() {
+  const isOwner = useAuth().user?.role === ROLES.ADMIN;
+  const [tabParams, setTabParams] = useSearchParams();
+  const tab = isOwner && tabParams.get('tab') === 'competitions' ? 'competitions' : 'reps';
+  const tabs = isOwner ? <PageTabs tabs={REP_TABS} value={tab} onChange={(k) => setTabParams(k === 'reps' ? {} : { tab: k }, { replace: true })} /> : null;
+  if (tab === 'competitions') {
+    return (
+      <PageLoadBoundary what="this tab" resetKey={tab}>
+        <Suspense fallback={<><PageHeader title="Sales Representatives" tabs={tabs} /><PageSpinner /></>}><Competitions tabs={tabs} /></Suspense>
+      </PageLoadBoundary>
+    );
+  }
+  return <RepsList tabs={tabs} />;
+}
+
+function RepsList({ tabs }) {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
@@ -485,7 +505,7 @@ export default function SalesReps() {
 
   return (
     <div>
-      <PageHeader title="Sales Representatives" subtitle="Who is holding your stock, and who is late with it.">
+      <PageHeader title="Sales Representatives" subtitle="Who is holding your stock, and who is late with it." tabs={tabs}>
         {isAdmin && <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> New rep</Button>}
       </PageHeader>
 

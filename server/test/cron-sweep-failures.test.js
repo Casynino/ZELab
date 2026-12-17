@@ -30,6 +30,8 @@ stub('../src/services/whatsappNotify.service', {
 stub('../src/services/finance.service', {
   backfillFromHistory: async () => { state.ledgerRuns = (state.ledgerRuns || 0) + 1; if (state.ledgerFails) throw new Error('ledger read broke'); return { incomeCreated: 0, paymentsCreated: 0, brandTagged: 0 }; },
 });
+// Sales competitions: the morning report and closing (18 Dec 2026).
+stub('../src/services/competition.service', { tick: async () => { state.competitionRuns = (state.competitionRuns || 0) + 1; return { reports: 0, finalized: [], waiting: [] }; } });
 
 delete process.env.CRON_SECRET;
 const router = require('../src/routes/cron.routes');

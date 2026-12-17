@@ -80,7 +80,9 @@ router.get(
     // one-statement check finds a missing row (finance.healLedgerOnRead); this daily pass is the safety net
     // behind that check. Idempotent by refId: on a healed ledger it writes nothing.
     const ledger = await require('../services/finance.service').backfillFromHistory().catch(logFailure('settlement-sweep: finance ledger'));
-    return res.json({ success: true, data: { overdue, reminders, penalties, returnExpiry, stockAlerts, whatsappRetries, missedReports, ledger, at: new Date().toISOString() } });
+    // Sales competitions: yesterday's progress report, and closing one that has ended (they also run on reads).
+    const competitions = await require('../services/competition.service').tick({ force: true }).catch(logFailure('settlement-sweep: competitions'));
+    return res.json({ success: true, data: { overdue, reminders, penalties, returnExpiry, stockAlerts, whatsappRetries, missedReports, ledger, competitions, at: new Date().toISOString() } });
   }),
 );
 
