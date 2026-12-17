@@ -6,7 +6,7 @@ import { pageQueries } from '@/lib/pageQueries';
 import { LIVE, STEADY } from '@/lib/polling';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import { PHASES, countdownText, isFestive, pickCurrent, qualifyPct, qualifyWords } from '@/lib/competition';
-import { useNow, amountOf } from '@/components/CompetitionCard';
+import { useNow, amountOf, firstPrize } from '@/components/CompetitionCard';
 import { PageHeader, PageTabs, PageSpinner, EmptyState, LoadError } from '@/components/ui';
 
 // A rep's sales competition (18 Dec 2026). Only the key things, simply (Nino, the same night: "too detailed,
@@ -28,7 +28,7 @@ function Title({ children }) {
   return <h2 className="mb-2 px-1 text-base font-semibold text-foreground lg:text-sm">{children}</h2>;
 }
 
-// ── The heading: the name, then the prize money and the time left side by side (no banner: Nino, 18 Dec 2026) ──
+// ── The heading: the name, then the 1st prize (never the total) and the time left side by side (no banner: Nino, 18 Dec 2026) ──
 function Heading({ c, now }) {
   const p = PHASES[c.phase] || PHASES.COMPLETED;
   const [clockLabel, clockValue, clockTone] = c.phase === 'LIVE' ? ['Ends in', countdownText(new Date(c.endsAt) - now), 'text-foreground']
@@ -45,9 +45,9 @@ function Heading({ c, now }) {
         <div className="stat-glass px-3.5 py-3">
           <p className="flex items-center gap-1.5 text-[11px] text-faint">
             {isFestive(c) ? <Gift className="h-3.5 w-3.5 text-earn-300" aria-hidden="true" /> : <Trophy className="h-3.5 w-3.5 text-earn-300" aria-hidden="true" />}
-            Prize money
+            1st prize
           </p>
-          <p className="mt-1 truncate text-lg font-bold tabular-nums text-earn-300">{formatCurrency(c.pool)}</p>
+          <p className="mt-1 truncate text-lg font-bold tabular-nums text-earn-300">{formatCurrency(firstPrize(c))}</p>
         </div>
         <div className="stat-glass px-3.5 py-3">
           <p className="text-[11px] text-faint">{clockLabel}</p>

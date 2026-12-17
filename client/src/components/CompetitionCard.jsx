@@ -48,7 +48,7 @@ export default function CompetitionCard({ onOpen }) {
   // it on the left and the time on the right. Words wrap instead of being cut (Nino, 18 Dec 2026).
   let value; let note = null; let noteTone = 'text-muted'; let valueTone = 'text-foreground'; let right = null; let rightTone = 'text-faint'; let foot = null;
   if (c.phase === 'UPCOMING') {
-    value = formatCurrency(c.pool); valueTone = 'text-earn-300'; note = 'in prizes';
+    value = formatCurrency(firstPrize(c)); valueTone = 'text-earn-300'; note = '1st prize';
     right = `starts in ${short(new Date(c.startsAt) - now)}`;
     foot = `${qualifyWords(c.thresholdRule)} ${unit(c.threshold)} to qualify · the top ${c.prizes?.length || 3} win`;
   } else if (done) {
@@ -106,3 +106,5 @@ export default function CompetitionCard({ onOpen }) {
 }
 
 const PLACE_WORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+// The 1st prize, not the total of all prizes: nobody wins the total, so showing it only confuses (Nino, 18 Dec 2026).
+export const firstPrize = (c) => Number(([...(c.prizes || [])].sort((x, y) => x.position - y.position)[0] || {}).amount || 0);
