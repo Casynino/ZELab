@@ -5,8 +5,7 @@ import { Trophy, ChevronsRight, Gift } from 'lucide-react';
 import { pageQueries } from '@/lib/pageQueries';
 import { STEADY } from '@/lib/polling';
 import { formatCurrency, formatNumber } from '@/lib/format';
-import { countdownText, pickCurrent, qualifyPct, qualifyWords } from '@/lib/competition';
-import { isFestive } from '@/components/CompetitionArt';
+import { countdownText, isFestive, pickCurrent, qualifyPct, qualifyWords } from '@/lib/competition';
 
 // The clock, ticking every `ms` (a countdown that moves).
 export function useNow(ms = 1000) {

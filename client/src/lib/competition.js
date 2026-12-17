@@ -74,3 +74,7 @@ export function windowText(startsAt, endsAt) {
   const f = (v) => new Date(v).toLocaleString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '').replace(' at ', ' ');
   return `${f(startsAt)} – ${f(endsAt)}`;
 }
+
+// A Christmas competition, by its name ("Christmas Sales Competition 2026", "Xmas push", "Krismasi"): a gold gift
+// marks it on the rep's Home card and page.
+export const isFestive = (c) => /christmas|x-?mas|krismasi/i.test(String(c?.name || ''));
