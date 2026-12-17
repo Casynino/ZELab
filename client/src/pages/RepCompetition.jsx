@@ -28,27 +28,32 @@ function Title({ children }) {
   return <h2 className="mb-2 px-1 text-base font-semibold text-foreground lg:text-sm">{children}</h2>;
 }
 
-// ── The heading: name, prize money, time left (no banner: Nino, 18 Dec 2026) ──
+// ── The heading: the name, then the prize money and the time left side by side (no banner: Nino, 18 Dec 2026) ──
 function Heading({ c, now }) {
   const p = PHASES[c.phase] || PHASES.COMPLETED;
-  const clock = c.phase === 'LIVE' ? `Ends in ${countdownText(new Date(c.endsAt) - now)}`
-    : c.phase === 'UPCOMING' ? `Starts in ${countdownText(new Date(c.startsAt) - now)}`
-      : c.phase === 'CLOSING' ? 'Ended — checking the last settles'
-        : `Ended ${endText(c)}`;
+  const [clockLabel, clockValue, clockTone] = c.phase === 'LIVE' ? ['Ends in', countdownText(new Date(c.endsAt) - now), 'text-foreground']
+    : c.phase === 'UPCOMING' ? ['Starts in', countdownText(new Date(c.startsAt) - now), 'text-foreground']
+      : c.phase === 'CLOSING' ? ['Status', 'Checking results', 'text-amber-300']
+        : ['Ended', endText(c), 'text-foreground'];
   return (
-    <header className="px-1">
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="min-w-0 text-lg font-bold leading-tight text-foreground sm:text-2xl">{c.name}</h1>
-        <span className={clsx('mt-0.5 inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1', p.cls)}>{p.label}</span>
+    <header className="space-y-3">
+      <div className="px-1">
+        <span className={clsx('inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1', p.cls)}>{p.label}</span>
+        <h1 className="mt-2 text-xl font-bold leading-tight text-foreground sm:text-2xl">{c.name}</h1>
       </div>
-      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-earn-300">
-          {isFestive(c) ? <Gift className="h-3.5 w-3.5" aria-hidden="true" /> : <Trophy className="h-3.5 w-3.5" aria-hidden="true" />}
-          {formatCurrency(c.pool)} in prizes
-        </span>
-        <span className="text-faint" aria-hidden="true">·</span>
-        <span className={clsx('tabular-nums', c.phase === 'CLOSING' ? 'text-amber-300' : 'text-muted')}>{clock}</span>
-      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="stat-glass px-3.5 py-3">
+          <p className="flex items-center gap-1.5 text-[11px] text-faint">
+            {isFestive(c) ? <Gift className="h-3.5 w-3.5 text-earn-300" aria-hidden="true" /> : <Trophy className="h-3.5 w-3.5 text-earn-300" aria-hidden="true" />}
+            Prize money
+          </p>
+          <p className="mt-1 truncate text-lg font-bold tabular-nums text-earn-300">{formatCurrency(c.pool)}</p>
+        </div>
+        <div className="stat-glass px-3.5 py-3">
+          <p className="text-[11px] text-faint">{clockLabel}</p>
+          <p className={clsx('mt-1 truncate text-lg font-bold tabular-nums', clockTone)}>{clockValue}</p>
+        </div>
+      </div>
     </header>
   );
 }
@@ -111,9 +116,9 @@ function Prizes({ c }) {
           return (
             <li key={p.position} className="flex min-w-0 flex-col items-center px-2 py-3 text-center">
               <span className="grid h-7 w-7 place-items-center rounded-full text-xs font-bold text-[#1a1208]" style={{ background: MEDAL[p.position] || 'rgba(255,255,255,0.2)' }}>{p.position}</span>
-              <p className="mt-1.5 text-[15px] font-bold tabular-nums text-foreground">{formatNumber(p.amount)}</p>
+              <p className="mt-1.5 text-[15px] font-bold tabular-nums text-foreground"><span className="mr-0.5 text-[10px] font-medium text-faint">TSh</span>{formatNumber(p.amount)}</p>
               <p className={clsx('mt-0.5 w-full truncate text-[11.5px]', r ? (r.isMe ? 'font-semibold text-earn-200' : 'text-foreground/80') : 'text-faint')}>
-                {r ? (r.isMe ? 'You' : r.label) : done ? 'Not won' : '—'}
+                {r ? (r.isMe ? 'You' : r.label) : done ? 'Not won' : `${placeOf(p.position)} place`}
               </p>
             </li>
           );
@@ -158,26 +163,35 @@ function Leaderboard({ c }) {
   );
 }
 
-// ── The rules, in four lines ──
+// ── The rules: one plain sentence a topic, the topic in gold so the eye finds it (Nino: "more clear") ──
+const when = (v) => new Date(v).toLocaleString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+  .replace(',', '').replace(' at ', ' ');
+
 function Rules({ c }) {
   const unit = (n) => amountOf(c.metric, n);
+  const boxes = c.metric === 'BOXES';
   const prizes = [...c.prizes].sort((a, b) => a.position - b.position);
-  const lines = [
-    `${qualifyWords(c.thresholdRule)} ${unit(c.threshold)} to qualify${c.thresholdRule === 'GT' ? ` — exactly ${formatNumber(c.threshold)} does not` : ''}.`,
-    'Only approved settles count, on the day you send them.',
-    `The top ${prizes.length} qualified win ${prizes.map((p) => formatNumber(p.amount)).join(' · ')}.`,
-    `Ends ${endText(c)} (Dar es Salaam). Equal totals: whoever got there first.`,
+  const rows = [
+    ['When', `${when(c.startsAt)} to ${when(c.endsAt)}, Dar es Salaam time.`],
+    ['Who can win', c.thresholdRule === 'GT'
+      ? `Only reps who sell more than ${unit(c.threshold)} in total (${unit(qualifyMark(c))} or more). With ${formatNumber(c.threshold)} or fewer you cannot win.`
+      : `Only reps who sell at least ${unit(c.threshold)} in total.`],
+    ['Prizes', `The ${prizes.length} qualified reps with the most ${boxes ? 'boxes' : 'sales'}: ${prizes.map((p) => `${placeOf(p.position)} ${formatCurrency(p.amount)}`).join(', ')}.`],
+    ['What counts', `${boxes ? 'Boxes' : 'Sales'} from settles ZELab approves. They count on the day you send the settle, even if it is approved later.`],
+    ["What doesn't count", `Requests, ${boxes ? 'boxes' : 'stock'} you have not settled yet, and settles that are rejected or cancelled.`],
+    ['Same total', `If two reps have the same ${boxes ? 'boxes' : 'total'}, whoever got there first is higher.`],
   ];
   return (
     <section>
       <Title>Rules</Title>
-      <ul className="glass-list space-y-2 px-3.5 py-3">
-        {lines.map((t) => (
-          <li key={t} className="flex items-start gap-2 text-[13px] leading-snug text-foreground/85">
-            <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-earn-400" aria-hidden="true" />{t}
-          </li>
+      <dl className="glass-list divide-y divide-white/[0.06]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="px-3.5 py-2.5">
+            <dt className="text-[11.5px] font-semibold text-earn-300">{k}</dt>
+            <dd className="mt-0.5 text-[13px] leading-snug text-foreground/90">{v}</dd>
+          </div>
         ))}
-      </ul>
+      </dl>
     </section>
   );
 }

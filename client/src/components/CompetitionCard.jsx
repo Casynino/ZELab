@@ -5,7 +5,7 @@ import { Trophy, ChevronsRight, Gift } from 'lucide-react';
 import { pageQueries } from '@/lib/pageQueries';
 import { STEADY } from '@/lib/polling';
 import { formatCurrency, formatNumber } from '@/lib/format';
-import { countdownText, isFestive, pickCurrent, qualifyPct, qualifyWords } from '@/lib/competition';
+import { isFestive, pickCurrent, qualifyPct, qualifyWords } from '@/lib/competition';
 
 // The clock, ticking every `ms` (a countdown that moves).
 export function useNow(ms = 1000) {
@@ -37,22 +37,36 @@ export default function CompetitionCard({ onOpen }) {
   const running = c.phase === 'LIVE' || c.phase === 'CLOSING';
   const done = c.phase === 'COMPLETED';
 
-  let left;
-  let right = null;
+  // The time left, short: "6d 22h", "5h 32m", "14m" — never cut off on a small phone.
+  const short = (ms) => {
+    const t = Math.max(0, Math.floor(ms / 60000));
+    const d = Math.floor(t / 1440); const h = Math.floor((t % 1440) / 60); const m = t % 60;
+    return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+  };
+
+  // Laid out like the Earnings and Bonus cards: the name on top, then one figure in bold with a few words beside
+  // it on the left and the time on the right. Words wrap instead of being cut (Nino, 18 Dec 2026).
+  let value; let note = null; let noteTone = 'text-muted'; let valueTone = 'text-foreground'; let right = null; let rightTone = 'text-faint'; let foot = null;
   if (c.phase === 'UPCOMING') {
-    left = `${qualifyWords(c.thresholdRule)} ${unit(c.threshold)} qualifies · ${formatCurrency(c.pool)} in prizes`;
-    right = `starts in ${countdownText(new Date(c.startsAt) - now, { seconds: false })}`;
+    value = formatCurrency(c.pool); valueTone = 'text-earn-300'; note = 'in prizes';
+    right = `starts in ${short(new Date(c.startsAt) - now)}`;
+    foot = `${qualifyWords(c.thresholdRule)} ${unit(c.threshold)} to qualify · the top ${c.prizes?.length || 3} win`;
   } else if (done) {
+    if (me.prize > 0) {
+      value = formatCurrency(me.prize); valueTone = 'text-emerald-400'; note = me.paid ? 'you won · paid' : 'you won'; noteTone = 'text-emerald-400/80';
+    } else {
+      value = unit(me.total); note = me.rank ? `you finished ${PLACE_WORD[me.rank - 1] || `#${me.rank}`}` : null;
+    }
     const winners = (c.winners || []).map((w) => `${w.rank}. ${w.name}`).join(' · ');
-    left = me.prize > 0
-      ? `You won ${formatCurrency(me.prize)}${me.paid ? ' · paid' : ''}`
-      : winners ? `Winners: ${winners}` : 'Nobody qualified this time';
+    foot = winners ? `Winners: ${winners}` : 'Nobody qualified this time';
   } else {
-    const next = !me.qualified ? `${unit(me.toQualify)} more to qualify`
-      : me.rank === 1 ? (me.leadBy > 0 ? `leading by ${unit(me.leadBy)}` : 'you are first')
-        : `${unit(me.toOvertake)} to pass #${me.rank - 1}`;
-    left = `${unit(me.total)} · ${next}`;
-    right = c.phase === 'LIVE' ? `ends in ${countdownText(new Date(c.endsAt) - now, { seconds: false })}` : 'checking results';
+    value = unit(me.total);
+    note = !me.qualified ? `${unit(me.toQualify)} to qualify`
+      : me.rank === 1 ? (me.leadBy > 0 ? `qualified · ahead by ${unit(me.leadBy)}` : 'qualified · first')
+        : `qualified · ${unit(me.toOvertake)} to pass #${me.rank - 1}`;
+    noteTone = me.qualified ? 'text-emerald-400' : 'text-earn-200';
+    right = c.phase === 'LIVE' ? `ends in ${short(new Date(c.endsAt) - now)}` : 'checking results';
+    if (c.phase === 'CLOSING') rightTone = 'text-amber-300';
   }
 
   return (
@@ -79,10 +93,16 @@ export default function CompetitionCard({ onOpen }) {
           />
         </div>
       )}
-      <div className="mt-1.5 flex items-baseline justify-between gap-3 text-[11.5px] leading-tight">
-        <span className={clsx('min-w-0 truncate', me.qualified && !done ? 'text-emerald-400' : done && me.prize > 0 ? 'font-semibold text-emerald-400' : 'text-foreground/80')}>{left}</span>
-        {right && <span className={clsx('shrink-0 tabular-nums', c.phase === 'CLOSING' ? 'text-amber-300' : 'text-faint')}>{right}</span>}
+      <div className="mt-2 flex items-baseline justify-between gap-3">
+        <p className="min-w-0 leading-snug">
+          <span className={clsx('text-base font-bold tabular-nums', valueTone)}>{value}</span>
+          {note && <span className={clsx('ml-1.5 text-xs font-medium', noteTone)}>{note}</span>}
+        </p>
+        {right && <span className={clsx('shrink-0 whitespace-nowrap text-xs tabular-nums', rightTone)}>{right}</span>}
       </div>
+      {foot && <p className="mt-1 text-[11.5px] leading-snug text-faint">{foot}</p>}
     </button>
   );
 }
+
+const PLACE_WORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
