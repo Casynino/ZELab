@@ -5,7 +5,7 @@ import { Trophy, ChevronsRight, Gift } from 'lucide-react';
 import { pageQueries } from '@/lib/pageQueries';
 import { STEADY } from '@/lib/polling';
 import { formatCurrency, formatNumber } from '@/lib/format';
-import { isFestive, pickCurrent, qualifyPct, qualifyWords } from '@/lib/competition';
+import { isFestive, pickCurrent, qualifyPct } from '@/lib/competition';
 
 // The clock, ticking every `ms` (a countdown that moves).
 export function useNow(ms = 1000) {
@@ -48,9 +48,8 @@ export default function CompetitionCard({ onOpen }) {
   // it on the left and the time on the right. Words wrap instead of being cut (Nino, 18 Dec 2026).
   let value; let note = null; let noteTone = 'text-muted'; let valueTone = 'text-foreground'; let right = null; let rightTone = 'text-faint'; let foot = null;
   if (c.phase === 'UPCOMING') {
-    value = formatCurrency(firstPrize(c)); valueTone = 'text-earn-300'; note = '1st prize';
-    right = `starts in ${short(new Date(c.startsAt) - now)}`;
-    foot = `${qualifyWords(c.thresholdRule)} ${unit(c.threshold)} to qualify · the top ${c.prizes?.length || 3} win`;
+    // Before it starts: only when. The prizes and rules are on the page it opens (Nino, 18 Dec 2026).
+    value = `Starts in ${short(new Date(c.startsAt) - now)}`;
   } else if (done) {
     if (me.prize > 0) {
       value = formatCurrency(me.prize); valueTone = 'text-emerald-400'; note = me.paid ? 'you won · paid' : 'you won'; noteTone = 'text-emerald-400/80';
