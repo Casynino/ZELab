@@ -69,7 +69,7 @@ export default function CompetitionCard({ onOpen }) {
   }
 
   return (
-    <button type="button" onClick={onOpen} className="active-card active-card--compact block" aria-label={`${c.name}: open the competition`}>
+    <button type="button" onClick={onOpen} className="active-card active-card--compact block" aria-label={`${c.name}: open`}>
       <div className="flex items-center justify-between gap-3">
         <p className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted">
           <Icon className="h-3.5 w-3.5 shrink-0 text-earn-300" aria-hidden="true" />

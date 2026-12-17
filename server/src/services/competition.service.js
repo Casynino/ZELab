@@ -319,7 +319,7 @@ async function notifyResults(comp, rows) {
     type: 'GENERAL', severity: 'INFO', userId: null, entityType: 'Competition', entityId: comp.id,
     title: `${comp.name} has ended`,
     message: winners.length
-      ? `Boss, the winners are: ${winners.map((w) => `${place(w.rank)} ${w.name} — ${unitWord(comp, w.total)}, ${formatCurrency(w.prize)}`).join('; ')}. Pay them from Reps → Competitions.`
+      ? `Boss, the ${winners.length === 1 ? 'winner is' : 'winners are'}: ${winners.map((w) => `${place(w.rank)} ${w.name} — ${unitWord(comp, w.total)}, ${formatCurrency(w.prize)}`).join('; ')}. Pay them from Reps → Competitions.`
       : 'Boss, nobody qualified, so there are no prizes to pay.',
   });
 }

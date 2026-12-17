@@ -70,6 +70,8 @@ function CompetitionList({ onOpen, onNew }) {
 }
 
 // ── New / change ────────────────────────────────────────────────────────────────────────────────────────────────
+// 1 to 5 winners (more only if a competition already has more places).
+const WINNER_COUNTS = (now) => Array.from({ length: Math.max(5, now) }, (_, i) => i + 1);
 const LENGTHS = [['3', '3 days'], ['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['custom', 'Custom end']];
 
 function CompetitionForm({ comp, onClose, onSaved }) {
@@ -110,7 +112,7 @@ function CompetitionForm({ comp, onClose, onSaved }) {
     onSuccess: (res) => { toast.success(editing ? 'Saved' : 'Competition set up'); onSaved(res?.data?.data?.id || comp?.id); onClose(); },
     onError: (e) => toast.error(apiError(e), { duration: 8000 }),
   });
-  const ready = f.name.trim() && (locked || (eatLocalToIso(f.start) && endsAt && pool > 0 && (f.everyone || f.chosen.length > 0)));
+  const ready = f.name.trim() && (locked || (eatLocalToIso(f.start) && endsAt && f.prizes.every((p) => Number(p) > 0) && (f.everyone || f.chosen.length > 0)));
 
   return (
     <Modal open onClose={onClose} size="lg" title={editing ? `Change ${comp.name}` : 'New competition'}
@@ -119,8 +121,8 @@ function CompetitionForm({ comp, onClose, onSaved }) {
         <Button loading={save.isPending} disabled={!ready} onClick={() => save.mutate()}>{editing ? 'Save' : 'Set it up'}</Button>
       </>}>
       <div className="space-y-4">
-        <Field label="Name" required><Input value={f.name} onChange={set('name')} maxLength={120} placeholder="Christmas Sales Competition 2026" /></Field>
-        <Field label="Description" hint="What reps read at the top of the page."><Textarea rows={2} value={f.description} onChange={set('description')} maxLength={1000} /></Field>
+        <Field label="Name" required><Input value={f.name} onChange={set('name')} maxLength={120} placeholder="e.g. New Year Push 2027" /></Field>
+        <Field label="Note" hint="For you only. Reps see the prizes and the rules, not this."><Textarea rows={2} value={f.description} onChange={set('description')} maxLength={1000} /></Field>
         {locked && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-300 ring-1 ring-amber-500/20">It has started, so the dates, the qualifying line and the prizes stay as they are — the race stays fair.</p>}
         <fieldset disabled={locked} className={clsx('space-y-4', locked && 'opacity-50')}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -135,21 +137,29 @@ function CompetitionForm({ comp, onClose, onSaved }) {
             <Field label="To qualify"><Select value={f.rule} onChange={set('rule')}><option value="GT">More than</option><option value="GTE">At least</option></Select></Field>
             <Field label={f.metric === 'BOXES' ? 'Boxes' : 'TSh'}><NumberInput min="0" value={f.threshold} onChange={set('threshold')} /></Field>
           </div>
+          {/* How many winners, then one amount each (Nino, 18 Dec 2026: "sometimes only one or two winners"). */}
           <div>
-            <p className="label">Prizes (paid once, after the end, to qualified reps only)</p>
-            <div className="mt-1.5 space-y-2">
+            <p className="label">How many winners</p>
+            <div className="mt-1.5 flex gap-2" role="radiogroup" aria-label="How many winners">
+              {WINNER_COUNTS(f.prizes.length).map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={f.prizes.length === n}
+                  onClick={() => setF((x) => ({ ...x, prizes: Array.from({ length: n }, (_, j) => x.prizes[j] ?? '') }))}
+                  className={clsx('h-9 w-11 rounded-lg text-sm font-semibold tabular-nums ring-1', f.prizes.length === n ? 'bg-brand-500 text-white ring-brand-500' : 'text-muted ring-white/10 hover:text-foreground')}>{n}</button>
+              ))}
+            </div>
+            <p className="label mt-3">Prize for each (TSh)</p>
+            <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {f.prizes.map((p, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <span className="w-10 shrink-0 text-xs text-muted">{PLACE[i]}</span>
-                  <NumberInput min="0" value={p} onChange={(e) => setF((x) => ({ ...x, prizes: x.prizes.map((v, j) => (j === i ? e.target.value : v)) }))} />
-                  {f.prizes.length > 1 && <button type="button" aria-label={`Remove ${PLACE[i]} prize`} className="btn-ghost px-2" onClick={() => setF((x) => ({ ...x, prizes: x.prizes.filter((_, j) => j !== i) }))}><X className="h-4 w-4" /></button>}
+                  <span className="w-10 shrink-0 text-xs font-medium text-muted">{PLACE[i]}</span>
+                  <NumberInput min="0" value={p} aria-label={`${PLACE[i]} prize`} onChange={(e) => setF((x) => ({ ...x, prizes: x.prizes.map((v, j) => (j === i ? e.target.value : v)) }))} />
                 </div>
               ))}
             </div>
-            <div className="mt-2 flex items-center justify-between">
-              {f.prizes.length < 10 ? <button type="button" className="text-xs font-semibold text-brand-600" onClick={() => setF((x) => ({ ...x, prizes: [...x.prizes, ''] }))}>+ Add a place</button> : <span />}
-              <span className="text-xs text-muted">Pool <span className="font-semibold tabular-nums text-earn-300">{formatCurrency(pool)}</span></span>
-            </div>
+            <p className="mt-2 text-[11px] leading-snug text-muted">
+              Paid once, after the end, to qualified reps only. If fewer reps qualify, the places left are not paid.
+              {pool > 0 && <> At most <span className="font-semibold tabular-nums text-earn-300">{formatCurrency(pool)}</span> in all.</>}
+            </p>
           </div>
         </fieldset>
         {!editing && (

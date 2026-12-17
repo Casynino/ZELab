@@ -37,15 +37,15 @@ function Heading({ c, now }) {
         : ['Ended', endText(c), 'text-foreground'];
   return (
     <header className="space-y-3">
-      <div className="px-1">
-        <span className={clsx('inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1', p.cls)}>{p.label}</span>
-        <h1 className="mt-2 text-xl font-bold leading-tight text-foreground sm:text-2xl">{c.name}</h1>
+      <div className="flex items-center justify-between gap-3 px-1">
+        <h1 className="min-w-0 text-xl font-bold leading-tight text-foreground sm:text-2xl">{c.name}</h1>
+        <span className={clsx('inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1', p.cls)}>{p.label}</span>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="stat-glass px-3.5 py-3">
           <p className="flex items-center gap-1.5 text-[11px] text-faint">
             {isFestive(c) ? <Gift className="h-3.5 w-3.5 text-earn-300" aria-hidden="true" /> : <Trophy className="h-3.5 w-3.5 text-earn-300" aria-hidden="true" />}
-            1st prize
+            {c.prizes.length === 1 ? 'Prize' : '1st prize'}
           </p>
           <p className="mt-1 truncate text-lg font-bold tabular-nums text-earn-300">{formatCurrency(firstPrize(c))}</p>
         </div>
@@ -107,6 +107,22 @@ function Standing({ c }) {
 function Prizes({ c }) {
   const done = c.phase === 'COMPLETED';
   const prizes = [...c.prizes].sort((a, b) => a.position - b.position);
+  if (prizes.length === 1) {
+    const p = prizes[0];
+    const r = c.phase !== 'UPCOMING' && (c.leaderboard || []).find((x) => x.rank === 1 && x.qualified);
+    return (
+      <section>
+        <Title>{done ? 'Winner' : 'Prize'}</Title>
+        <div className="glass-list flex items-center gap-3 px-3.5 py-3">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold text-[#1a1208]" style={{ background: MEDAL[1] }}>1</span>
+          <p className="min-w-0 flex-1 text-base font-bold tabular-nums text-foreground"><span className="mr-1 text-[11px] font-medium text-faint">TSh</span>{formatNumber(p.amount)}</p>
+          <span className={clsx('shrink-0 text-[12.5px]', r ? (r.isMe ? 'font-semibold text-earn-200' : 'text-foreground/80') : 'text-faint')}>
+            {r ? (r.isMe ? 'You' : r.label) : done ? 'Not won' : 'One winner'}
+          </span>
+        </div>
+      </section>
+    );
+  }
   return (
     <section>
       <Title>{done ? 'Winners' : 'Prizes'}</Title>
@@ -176,7 +192,9 @@ function Rules({ c }) {
     ['Who can win', c.thresholdRule === 'GT'
       ? `Only reps who sell more than ${unit(c.threshold)} in total (${unit(qualifyMark(c))} or more). With ${formatNumber(c.threshold)} or fewer you cannot win.`
       : `Only reps who sell at least ${unit(c.threshold)} in total.`],
-    ['Prizes', `The ${prizes.length} qualified reps with the most ${boxes ? 'boxes' : 'sales'}: ${prizes.map((p) => `${placeOf(p.position)} ${formatCurrency(p.amount)}`).join(', ')}.`],
+    ['Prizes', prizes.length === 1
+      ? `One winner: the qualified rep with the most ${boxes ? 'boxes' : 'sales'} wins ${formatCurrency(prizes[0].amount)}.`
+      : `The ${prizes.length} qualified reps with the most ${boxes ? 'boxes' : 'sales'}: ${prizes.map((p) => `${placeOf(p.position)} ${formatCurrency(p.amount)}`).join(', ')}.`],
     ['What counts', `${boxes ? 'Boxes' : 'Sales'} from settles ZELab approves. They count on the day you send the settle, even if it is approved later.`],
     ["What doesn't count", `Requests, ${boxes ? 'boxes' : 'stock'} you have not settled yet, and settles that are rejected or cancelled.`],
     ['Same total', `If two reps have the same ${boxes ? 'boxes' : 'total'}, whoever got there first is higher.`],
@@ -205,12 +223,12 @@ export default function RepCompetition() {
   const now = useNow(1000);
 
   if (listQ.isLoading) return <PageSpinner />;
-  if (listQ.isError && !listQ.data) return <LoadError what="the competition" onRetry={listQ.refetch} />;
+  if (listQ.isError && !listQ.data) return <LoadError what="this page" onRetry={listQ.refetch} />;
   if (!current) {
     return (
       <div>
-        <PageHeader title="Competition" />
-        <EmptyState icon={Trophy} title="No competition right now" message="When ZELab starts a sales competition you take part in, it shows here." />
+        <PageHeader title="Sales push" />
+        <EmptyState icon={Trophy} title="Nothing running right now" message="When ZELab starts a sales push you take part in, it shows here." />
       </div>
     );
   }
@@ -225,7 +243,7 @@ export default function RepCompetition() {
         </div>
       )}
       {oneQ.isLoading && <PageSpinner />}
-      {oneQ.isError && !c && <LoadError what="the competition" onRetry={oneQ.refetch} />}
+      {oneQ.isError && !c && <LoadError what="this page" onRetry={oneQ.refetch} />}
       {c && (
         <div className="space-y-5">
           <Heading c={c} now={now} />
