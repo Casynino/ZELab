@@ -100,7 +100,7 @@ test('a cancelled sale drops out of the total; its record stays', async () => {
   assert.equal((await prisma.sale.findUnique({ where: { id: ctx.firstSale } })).status, 'CANCELLED');
 });
 
-test("the rep's view: their own name, everyone else a number, nothing else about them", async () => {
+test("the rep's view: every rep by name, nothing else about them (no ids, no codes)", async () => {
   const mine = await comp.mineOne(ctx.c.id, ctx.rep.id);
   assert.equal(mine.me.total, ctx.base + 1);
   assert.equal(mine.me.name, ctx.rep.user.name);
@@ -108,10 +108,11 @@ test("the rep's view: their own name, everyone else a number, nothing else about
   const text = JSON.stringify(mine);
   for (const o of others) {
     assert.ok(!text.includes(o.id), 'another rep\'s id leaked');
-    if (o.user?.name && o.user.name.length > 3 && o.user.name !== ctx.rep.user.name) assert.ok(!text.includes(o.user.name), `another rep's name leaked: ${o.user.name}`);
     if (o.code) assert.ok(!text.includes(`"${o.code}"`), 'another rep\'s code leaked');
   }
-  assert.ok(mine.leaderboard.filter((r) => !r.isMe).every((r) => /^Competitor #\d{2}$/.test(r.label) && Object.keys(r).sort().join() === 'isMe,label,prize,qualified,rank,total'));
+  assert.ok(mine.leaderboard.every((r) => Object.keys(r).sort().join() === 'isMe,label,prize,qualified,rank,total'));
+  assert.equal(mine.leaderboard.filter((r) => r.isMe).length, 1);
+  assert.ok(mine.leaderboard.filter((r) => !r.isMe).every((r) => r.label && !/^Competitor #/.test(r.label)), 'others are shown by name');
   assert.equal(mine.days.reduce((s, d) => s + d.total, 0), ctx.base + 1);
   // A rep outside the competition, or an unknown id: the same "not found".
   const outsider = await prisma.salesRepresentative.findFirst({ where: { id: { notIn: (await prisma.competitionParticipant.findMany({ where: { competitionId: ctx.c.id } })).map((p) => p.salesRepId) } } });

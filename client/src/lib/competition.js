@@ -71,6 +71,6 @@ export function pickCurrent(list = []) {
 
 // "18 Dec 08:00 – 24 Dec 23:59" in Dar es Salaam.
 export function windowText(startsAt, endsAt) {
-  const f = (v) => new Date(v).toLocaleString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '');
+  const f = (v) => new Date(v).toLocaleString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '').replace(' at ', ' ');
   return `${f(startsAt)} – ${f(endsAt)}`;
 }

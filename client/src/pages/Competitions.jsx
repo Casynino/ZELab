@@ -426,11 +426,11 @@ function CompetitionDetail({ id, onBack }) {
 
       {c.phase === 'COMPLETED'
         ? <Section title="Final results" note={`Finished ${formatDateTime(c.finalizedAt)}`}><Results c={c} onPay={(r) => setModal({ pay: r })} /></Section>
-        : board.length > 0 && c.phase !== 'CANCELLED' && <Section title="Live leaderboard" note="Real names: only you see them"><Board c={c} /></Section>}
+        : board.length > 0 && c.phase !== 'CANCELLED' && <Section title="Live leaderboard" note="Reps see the names and totals too"><Board c={c} /></Section>}
 
       {c.phase !== 'UPCOMING' && c.phase !== 'CANCELLED' && <Section title="Daily progress reports" note="Kept at 23:59 each day"><DailyReports c={c} /></Section>}
 
-      <Section title="Who takes part" note="Reps see each other by number only"><Participants c={c} /></Section>
+      <Section title="Who takes part" note="Reps see each other by name"><Participants c={c} /></Section>
 
       <Section title="Rules">
         <dl className="glass-list divide-y divide-white/[0.06] text-[13px]">

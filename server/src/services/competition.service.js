@@ -35,7 +35,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const METRICS = ['BOXES', 'SALES_VALUE'];
 const RULES = ['GT', 'GTE'];
 const PRIZE_CATEGORY = 'Competition Prizes';
-const TIE_BREAK = 'Whoever reached that total first ranks higher (the earlier last settle). Still equal: whoever started selling first. Still equal: the competitor number, drawn at random when the competition was set up.';
+const TIE_BREAK = 'Whoever reached that total first ranks higher (the earlier last settle). Still equal: whoever started selling first. Still equal: a random draw made when the competition was set up.';
 
 // ── Dates (Dar es Salaam) ────────────────────────────────────────────────────────────────────────────────────────
 const eatDay = (d) => new Date(new Date(d).getTime() + EAT_MS).toISOString().slice(0, 10);
@@ -235,11 +235,28 @@ async function writeDailyReports(comp, now = new Date()) {
         },
       });
       made += 1;
+      notifyDay(comp, day, rows).catch(() => {});
     } catch (e) {
       if (e?.code !== 'P2002') throw e; // another read wrote it first
     }
   }
   return made;
+}
+
+// The owner's note for each finished day (Nino, 18 Dec 2026: tell me every day who leads, call me Boss). In the
+// app only, written once with the day's report (a second writer stops at the report's unique day).
+async function notifyDay(comp, day, rows) {
+  const all = daysOf(comp);
+  const label = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const top = rows.filter((r) => r.total > 0).slice(0, 3);
+  const qualified = rows.filter((r) => r.qualified).length;
+  await require('./notification.service').create({
+    type: 'GENERAL', severity: 'INFO', userId: null, entityType: 'Competition', entityId: comp.id,
+    title: `${comp.name}: day ${all.indexOf(day) + 1} of ${all.length}`,
+    message: top.length
+      ? `Boss, at the end of ${label}: ${top.map((r, i) => `${i === 0 ? 'leading' : i === 1 ? 'then' : 'and'} ${r.name} with ${unitWord(comp, r.total)}`).join(', ')}. ${qualified === 0 ? 'Nobody has qualified yet.' : `${qualified} rep${qualified === 1 ? ' has' : 's have'} qualified.`}`
+      : `Boss, at the end of ${label} nothing has been counted yet.`,
+  });
 }
 
 // Close a competition that has ended: count it once more, keep every rep's final place, decide the prizes.
@@ -285,23 +302,25 @@ async function notifyResults(comp, rows) {
   const users = new Map((await prisma.salesRepresentative.findMany({
     where: { id: { in: rows.map((r) => r.salesRepId) } }, select: { id: true, userId: true },
   })).map((r) => [r.id, r.userId]));
+  const winners = rows.filter((r) => r.prize > 0);
+  const PLACE = ['1st', '2nd', '3rd', '4th', '5th'];
+  const place = (n) => PLACE[n - 1] || `#${n}`;
+  const named = winners.map((w) => `${place(w.rank)} ${w.name}`).join(', ');
   for (const r of rows) {
     const userId = users.get(r.salesRepId);
     if (!userId) continue;
+    // Everybody hears who won (Nino, 18 Dec 2026: the other reps see the winners and the ranking too).
     const message = r.prize > 0
-      ? `You finished #${r.rank} with ${unitWord(comp, r.total)} and won ${formatCurrency(r.prize)}. The office will pay it to you.`
-      : r.qualified
-        ? `You finished #${r.rank} with ${unitWord(comp, r.total)}. Well done — you qualified.`
-        : `You finished #${r.rank} with ${unitWord(comp, r.total)}. Thank you for taking part.`;
-    await notification.create({ type: 'GENERAL', severity: 'INFO', title: `${comp.name}: final results`, message, userId, entityType: 'Competition', entityId: comp.id });
+      ? `Congratulations — you won ${place(r.rank)} place with ${unitWord(comp, r.total)}: ${formatCurrency(r.prize)}. ZELab will pay it to you.${winners.length > 1 ? ` Winners: ${named}.` : ''}`
+      : `${winners.length ? `Winners: ${named}. ` : 'Nobody qualified this time. '}You finished #${r.rank} with ${unitWord(comp, r.total)}${r.qualified ? ' and qualified — well done' : ''}. Thank you for taking part.`;
+    await notification.create({ type: 'GENERAL', severity: 'INFO', title: r.prize > 0 ? `${comp.name}: you won!` : `${comp.name}: final results`, message, userId, entityType: 'Competition', entityId: comp.id });
   }
-  const winners = rows.filter((r) => r.prize > 0);
   await notification.create({
     type: 'GENERAL', severity: 'INFO', userId: null, entityType: 'Competition', entityId: comp.id,
     title: `${comp.name} has ended`,
     message: winners.length
-      ? `Winners: ${winners.map((w) => `#${w.rank} ${w.name} (${formatCurrency(w.prize)})`).join(', ')}. Pay them from Reps → Competitions.`
-      : 'Nobody qualified, so there are no prizes to pay.',
+      ? `Boss, the winners are: ${winners.map((w) => `${place(w.rank)} ${w.name} — ${unitWord(comp, w.total)}, ${formatCurrency(w.prize)}`).join('; ')}. Pay them from Reps → Competitions.`
+      : 'Boss, nobody qualified, so there are no prizes to pay.',
   });
 }
 
@@ -672,10 +691,14 @@ async function repView(comp, salesRepId, now, { compact }) {
       waiting: waiting.reduce((s, w) => s + (comp.metric === 'BOXES' ? Number(w.baseQuantity || 0) : toNumber(w.amount)), 0),
     },
     leaderTotal,
-    // Others by number only. Built field by field, so nothing else about them can slip out.
-    leaderboard: compact ? undefined : rows.map((r) => (r.salesRepId === salesRepId
-      ? { label: r.name, isMe: true, rank: r.rank, total: r.total, qualified: r.qualified, prize: phase === 'COMPLETED' ? r.prize : prizeIfEnded(comp, r) }
-      : { label: aliasLabel(r.alias), isMe: false, rank: r.rank, total: r.total, qualified: r.qualified, prize: phase === 'COMPLETED' ? r.prize : prizeIfEnded(comp, r) })),
+    // Who won, once it is over (the Home card names them to everybody).
+    winners: phase === 'COMPLETED' ? rows.filter((r) => r.prize > 0).map((r) => ({ rank: r.rank, name: r.name, total: r.total, prize: r.prize })) : [],
+    // Every rep by name (Nino, 18 Dec 2026: "just say the name, simple" — the spec's numbers dropped). Built
+    // field by field, so a rep's id, code, phone or anything else about them can never slip out.
+    leaderboard: compact ? undefined : rows.map((r) => ({
+      label: r.name, isMe: r.salesRepId === salesRepId, rank: r.rank, total: r.total, qualified: r.qualified,
+      prize: phase === 'COMPLETED' ? r.prize : prizeIfEnded(comp, r),
+    })),
     days: compact ? undefined : days,
   };
 }
