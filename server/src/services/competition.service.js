@@ -613,9 +613,18 @@ async function payPrize(resultId, { accountId, occurredAt, clientKey }, actor, r
 }
 
 // ── A rep's own view ─────────────────────────────────────────────────────────────────────────────────────────────
-// Only competitions the rep takes part in. Other reps are numbers ("Competitor #04"): no id, no name, no code,
-// no day-by-day of anyone but the rep. The rep's own row carries their name.
-const SHOW_DONE_DAYS = 14;
+// Only competitions the rep takes part in. Other reps show by name and total (Nino, 18 Dec 2026):
+// no id, no code, no day-by-day of anyone but the rep.
+// A finished one stays on the reps' side for 24 hours after the winners are known, then leaves it completely (card
+// and page) until the next one (Nino, 25 Dec 2026). The owner's page keeps the history, the results and Pay.
+const SHOW_DONE_MS = 24 * 3600 * 1000;
+const showUntil = (comp) => (comp.status === 'FINALIZED' && comp.finalizedAt ? new Date(new Date(comp.finalizedAt).getTime() + SHOW_DONE_MS) : null);
+const shownToReps = (comp, now = new Date()) => {
+  if (comp.status === 'CANCELLED') return false;
+  if (comp.status !== 'FINALIZED') return true;
+  const until = showUntil(comp);
+  return !!until && now < until;
+};
 
 async function mine(salesRepId) {
   if (!salesRepId) throw ApiError.forbidden('Only reps take part in competitions.');
@@ -628,11 +637,9 @@ async function mine(salesRepId) {
   });
   const out = [];
   for (const e of entries) {
-    const comp = e.competition;
-    const phase = phaseOf(comp, now);
-    const view = await repView(comp, salesRepId, now, { compact: true });
-    const recent = phase !== 'COMPLETED' || (comp.finalizedAt && now - new Date(comp.finalizedAt) < SHOW_DONE_DAYS * DAY_MS);
-    out.push({ ...view, recent });
+    if (!shownToReps(e.competition, now)) continue;
+    // `recent` stays for a phone still running the version before this one.
+    out.push({ ...(await repView(e.competition, salesRepId, now, { compact: true })), recent: true });
   }
   return out;
 }
@@ -641,7 +648,7 @@ async function mineOne(id, salesRepId) {
   if (!salesRepId) throw ApiError.forbidden('Only reps take part in competitions.');
   await tick();
   const comp = await prisma.competition.findUnique({ where: { id } });
-  const inIt = comp && comp.status !== 'CANCELLED'
+  const inIt = comp && shownToReps(comp)
     && await prisma.competitionParticipant.findUnique({ where: { competitionId_salesRepId: { competitionId: id, salesRepId } } });
   // The same answer for "no such competition" and "not yours", so ids cannot be probed.
   if (!inIt) throw ApiError.notFound('Competition not found');
@@ -654,6 +661,7 @@ async function repView(comp, salesRepId, now, { compact }) {
     id: comp.id, name: comp.name, description: comp.description, startsAt: comp.startsAt, endsAt: comp.endsAt,
     metric: comp.metric, threshold: toNumber(comp.threshold), thresholdRule: comp.thresholdRule,
     prizes: prizesOf(comp), pool: poolOf(comp), phase, tieBreak: TIE_BREAK, today: eatDay(now), days: daysOf(comp),
+    showUntil: showUntil(comp), // finished: when it leaves the reps' side
   };
   let rows;
   if (phase === 'COMPLETED') {
@@ -706,7 +714,7 @@ const prizeIfEnded = (comp, r) => (r.qualified ? prizeFor(comp, r.rank) : 0);
 
 module.exports = {
   // pure (tests)
-  standings, qualifies, toQualify, phaseOf, prizesOf, eatDay, dayStart, dayEnd, daysOf, shuffledAliases, aliasLabel, TIE_BREAK,
+  standings, qualifies, toQualify, phaseOf, prizesOf, eatDay, dayStart, dayEnd, daysOf, shuffledAliases, aliasLabel, TIE_BREAK, shownToReps,
   // reads and steps
   countedSettles, tick, writeDailyReports, finalize,
   list, detail, create, update, addParticipants, removeParticipant, cancel, finalizeNow, recount, payPrize,

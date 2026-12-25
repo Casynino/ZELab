@@ -5,7 +5,7 @@ import { Trophy, ChevronsRight, Gift } from 'lucide-react';
 import { pageQueries } from '@/lib/pageQueries';
 import { STEADY } from '@/lib/polling';
 import { formatCurrency, formatNumber } from '@/lib/format';
-import { isFestive, pickCurrent, qualifyPct } from '@/lib/competition';
+import { isFestive, pickCurrent, qualifyPct, stillShown } from '@/lib/competition';
 
 // The clock, ticking every `ms` (a countdown that moves).
 export function useNow(ms = 1000) {
@@ -24,12 +24,13 @@ export const amountOf = (metric, n) => (metric === 'BOXES'
 
 // The rep's Home: one small card while a competition is coming, running or just finished (Sales competitions,
 // 18 Dec 2026). The same soft glass and shape as the Earnings and Bonus cards above it (Nino: smaller, lighter,
-// not the big red one); a gold gift marks a Christmas one. Once it is over it names the winners to everybody.
+// not the big red one); a gold gift marks a Christmas one. Once it is over it names the winners to everybody
+// for 24 hours, then it goes until the next one (Nino, 25 Dec 2026).
 // Nothing at all when there is none. Taps open the competition page, where the festive banner lives.
 export default function CompetitionCard({ onOpen }) {
   const { data } = useQuery({ ...pageQueries.competitionsMine(), refetchInterval: STEADY });
   const now = useNow(30_000);
-  const c = pickCurrent((data || []).filter((x) => x.recent));
+  const c = pickCurrent((data || []).filter((x) => stillShown(x, now)));
   if (!c) return null;
   const me = c.me || { rank: null, total: 0, qualified: false, toQualify: null };
   const unit = (n) => amountOf(c.metric, n);

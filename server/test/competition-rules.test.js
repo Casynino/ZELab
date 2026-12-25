@@ -83,3 +83,16 @@ test('competitor numbers: random, never reused, all different', () => {
   assert.ok(nums.every((n) => n !== 2 && n !== 5));
   assert.equal(c.aliasLabel(4), 'Competitor #04');
 });
+
+test('reps see a finished one for 24 hours after the winners are known, then it is gone', () => {
+  const finalizedAt = new Date('2026-12-24T21:05:00Z');
+  const done = { ...XMAS, status: 'FINALIZED', finalizedAt };
+  const after = (ms) => new Date(finalizedAt.getTime() + ms);
+  const DAY = 24 * 3600 * 1000;
+  assert.equal(c.shownToReps(done, after(0)), true);
+  assert.equal(c.shownToReps(done, after(DAY - 1)), true);
+  assert.equal(c.shownToReps(done, after(DAY)), false);
+  // Upcoming, live, or ended with settles still waiting: always shown, however long the wait.
+  assert.equal(c.shownToReps(XMAS, after(9 * DAY)), true);
+  assert.equal(c.shownToReps({ ...XMAS, status: 'CANCELLED' }, after(0)), false);
+});

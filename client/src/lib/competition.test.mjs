@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countdownText, eatLocalToIso, isoToEatLocal, endForDays, qualifyPct, pickCurrent, windowText } from './competition.js';
+import { countdownText, eatLocalToIso, isoToEatLocal, endForDays, qualifyPct, pickCurrent, windowText, stillShown } from './competition.js';
 
 test('countdown wording', () => {
   assert.equal(countdownText(((6 * 24 + 14) * 3600 + 3 * 60 + 9) * 1000), '6d 14h 03m');
@@ -31,4 +31,11 @@ test('the competition opened first', () => {
   assert.equal(pickCurrent([c('a', 'UPCOMING', '2027-02-01'), c('b', 'UPCOMING', '2027-01-01')]).id, 'b');
   assert.equal(pickCurrent([c('a', 'COMPLETED', '2026-01-01'), c('b', 'COMPLETED', '2026-06-01')]).id, 'b');
   assert.equal(pickCurrent([]), null);
+});
+
+test('a finished one is hidden when its 24 hours are over; one without an end time stays', () => {
+  const c = { showUntil: '2026-12-25T21:05:00.000Z' };
+  assert.equal(stillShown(c, Date.parse('2026-12-25T21:04:59Z')), true);
+  assert.equal(stillShown(c, Date.parse('2026-12-25T21:05:00Z')), false);
+  assert.equal(stillShown({ showUntil: null }), true);
 });

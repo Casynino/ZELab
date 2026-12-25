@@ -5,7 +5,7 @@ import { Trophy, Check, Gift } from 'lucide-react';
 import { pageQueries } from '@/lib/pageQueries';
 import { LIVE, STEADY } from '@/lib/polling';
 import { formatCurrency, formatNumber } from '@/lib/format';
-import { PHASES, countdownText, isFestive, pickCurrent, qualifyPct, qualifyWords } from '@/lib/competition';
+import { PHASES, countdownText, isFestive, pickCurrent, qualifyPct, qualifyWords, stillShown } from '@/lib/competition';
 import { useNow, amountOf, firstPrize } from '@/components/CompetitionCard';
 import { PageHeader, PageTabs, PageSpinner, EmptyState, LoadError } from '@/components/ui';
 
@@ -217,10 +217,11 @@ function Rules({ c }) {
 export default function RepCompetition() {
   const [params, setParams] = useSearchParams();
   const listQ = useQuery({ ...pageQueries.competitionsMine(), refetchInterval: STEADY });
-  const list = listQ.data || [];
+  const now = useNow(1000);
+  // A finished one leaves 24 hours after the winners are known; then this page waits for the next.
+  const list = (listQ.data || []).filter((x) => stillShown(x, now));
   const current = list.find((x) => x.id === params.get('c')) || pickCurrent(list);
   const oneQ = useQuery({ ...pageQueries.competitionMine(current?.id), enabled: !!current, refetchInterval: LIVE });
-  const now = useNow(1000);
 
   if (listQ.isLoading) return <PageSpinner />;
   if (listQ.isError && !listQ.data) return <LoadError what="this page" onRetry={listQ.refetch} />;

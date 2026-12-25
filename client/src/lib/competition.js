@@ -59,6 +59,9 @@ export function qualifyPct(threshold, rule, total) {
   return Math.max(0, Math.min(100, (Number(total || 0) / mark) * 100));
 }
 
+// A finished one leaves the rep's side at `showUntil` (24 hours after the winners are known; the server decides).
+export const stillShown = (c, now = Date.now()) => !c.showUntil || now < new Date(c.showUntil).getTime();
+
 // Which of a rep's competitions to open first: a live one, then one being checked, then the next to start,
 // then the latest finished.
 export function pickCurrent(list = []) {
